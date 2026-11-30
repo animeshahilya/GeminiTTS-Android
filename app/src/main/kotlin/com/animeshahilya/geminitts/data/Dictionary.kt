@@ -10,7 +10,8 @@ data class DictionaryRule(
     val isCharacter: Boolean = false
 ) {
     fun isValid(): Boolean {
-        if (pattern.isEmpty()) return false
+        if (pattern.isEmpty() || pattern.length > SafeRegex.MAX_PATTERN) return false
+        if (replacement.length > MAX_REPLACEMENT) return false
         return if (isRegex) SafeRegex.validate(pattern) == null else true
     }
 
@@ -36,6 +37,8 @@ data class DictionaryRule(
     )
 
     companion object {
+        const val MAX_REPLACEMENT = 2000
+
         fun fromMap(map: Map<String, Any?>): DictionaryRule? {
             val pattern = map["pattern"]?.toString() ?: return null
             if (pattern.isEmpty()) return null

@@ -117,7 +117,7 @@ internal fun TextSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
     if (opts.silenceSymbols) {
         OutlinedTextField(
             value = opts.silencedSymbols,
-            onValueChange = { s -> viewModel.updateTextOptions { it.copy(silencedSymbols = s) } },
+            onValueChange = { s -> viewModel.updateTextOptions { it.copy(silencedSymbols = s.take(TextOptions.MAX_SILENCED_SYMBOLS)) } },
             label = { Text(stringResource(R.string.settings_text_silenced_symbols_label)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()

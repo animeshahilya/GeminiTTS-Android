@@ -74,7 +74,6 @@ class GenAiTtsService : TextToSpeechService() {
         synth = PlatformSynth(this)
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GeminiTts:synthesis")
-            .apply { setReferenceCounted(false) }
         super.onCreate()
         scope.launch {
             fun warmUp(): Boolean {
@@ -137,10 +136,10 @@ class GenAiTtsService : TextToSpeechService() {
     }
 
     override fun onStop() {
-        synchronized(stopLock) {
-            generation.incrementAndGet()
-            synth.stop()
-        }
+        synchronized(stopLock) { generation.incrementAndGet() }
+        // Never hold stopLock across a remote binder call: a slow engine would block every
+        // new utterance at its generation read, wedging all synthesis callbacks.
+        runCatching { synth.stop() }
     }
 
     /**
@@ -166,6 +165,8 @@ class GenAiTtsService : TextToSpeechService() {
         val gen = synchronized(stopLock) { generation.get() }
         val cancelled = { generation.get() != gen }
 
+        // Bound untrusted input before any text work or engine round-trips on the binder thread.
+        val rawText = (request.charSequenceText ?: "").take(MAX_TEXT_CHARS)
         val caller = CallerTracker.callerPackage(this, request.callerUid)
         // Fail closed: an unresolvable external caller must not bypass the sleep timer.
         if (prefs.isSleepStopped() && !CallerTracker.isSelf(request.callerUid) &&
@@ -177,7 +178,6 @@ class GenAiTtsService : TextToSpeechService() {
         if (caller != null) prefs.noteSeenApp(caller)
 
         val appProfile = caller?.let { prefs.appProfiles[it] }
-        val rawText = request.charSequenceText ?: ""
 
         // Honor a whole-utterance LocaleSpan (e.g. TalkBack's spoken-language switcher).
         val wholeLocale = wholeTextLocale(rawText)
@@ -269,7 +269,7 @@ class GenAiTtsService : TextToSpeechService() {
 
         val prevPriority = Process.getThreadPriority(Process.myTid())
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO) }
-        wakeLock.acquire(WAKE_LOCK_MS)
+        wakeLock.acquire() // reference-counted; released in finally, bounded by MAX_UTTERANCE_MS
         val startedAt = SystemClock.elapsedRealtime()
         try {
             if (cachedClip != null) {
@@ -339,6 +339,10 @@ class GenAiTtsService : TextToSpeechService() {
         var audioBytes = 0L
         var result = PlatformSynth.Result.DONE
         for ((index, piece) in pieces.withIndex()) {
+            if (index >= MAX_PIECES || SystemClock.elapsedRealtime() - startedAt > MAX_UTTERANCE_MS) {
+                result = PlatformSynth.Result.FAILED
+                break
+            }
             val (text, pauseMs) = piece
             if (index > 0) out.resetLeadingTrim()
             result = synth.synthesize(text, voice, language, cancelled) { event ->
@@ -415,6 +419,8 @@ class GenAiTtsService : TextToSpeechService() {
 
     companion object {
         private const val TAG = "GenAiTtsService"
-        private const val WAKE_LOCK_MS = 60_000L
+        private const val MAX_TEXT_CHARS = 20_000
+        private const val MAX_PIECES = 64
+        private const val MAX_UTTERANCE_MS = 180_000L
     }
 }

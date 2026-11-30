@@ -112,13 +112,23 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     private var utteranceSeq = 0L
     private var statusJob: Job? = null
     @Volatile private var activeUtteranceId: String? = null
+    private val utteranceLock = Any()
     @Volatile private var activeIsTest = false
     @Volatile private var ttsReady = false
-    @Volatile private var pendingTtsAction: (() -> Unit)? = null
+    @Volatile private var pendingTtsAction: Runnable? = null
+    @Volatile private var stopGeneration = 0L
     private val tts: TextToSpeech = TextToSpeech(application.withTtsAttribution(), { status ->
         ttsReady = status == TextToSpeech.SUCCESS
         refreshEngineCheck()
-        if (ttsReady) pendingTtsAction?.also { pendingTtsAction = null }?.invoke()
+        if (ttsReady) {
+            val action = synchronized(this) { pendingTtsAction.also { pendingTtsAction = null } }
+            action?.run()
+        } else {
+            // No init callback will ever complete a queued utterance: clear it and the stale state.
+            pendingTtsAction = null
+            activeUtteranceId = null
+            _state.update { it.copy(speaking = false, previewingVoiceId = null) }
+        }
     }, application.packageName).apply {
         setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
@@ -129,14 +139,14 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                 }
             }
             override fun onDone(id: String?) {
-                if (id != null && id == activeUtteranceId) finished(activeIsTest)
+                if (id != null && id == activeUtteranceId) finished(id, activeIsTest)
             }
             @Deprecated("Deprecated in Java")
             override fun onError(id: String?) {
-                if (id != null && id == activeUtteranceId) finished(false)
+                if (id != null && id == activeUtteranceId) finished(id, false)
             }
             override fun onStop(id: String?, interrupted: Boolean) {
-                if (id != null && id == activeUtteranceId) finished(false)
+                if (id != null && id == activeUtteranceId) finished(id, false)
             }
         })
     }
@@ -260,7 +270,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
             ?: prefs.voicesAnyLanguage(id).firstOrNull { it.id == id }
             ?: prefs.voicesFor(locale, id).firstOrNull()
         val effectiveLocale = targetEntry?.locale ?: locale
-        _state.update { it.copy(speaking = true, previewingVoiceId = id) }
+        startedAt = SystemClock.elapsedRealtime()
+        firstAudioSeen = false
+        _state.update { it.copy(speaking = true, previewingVoiceId = id, firstAudioMs = null, totalMs = null) }
         speakWhenReady(effectiveLocale, targetEntry?.name, SampleTexts.forLocale(effectiveLocale), "preview_$id")
     }
 
@@ -471,7 +483,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     private fun speakWhenReady(locale: Locale, voiceName: String?, text: String, utteranceId: String) {
         val uniqueId = "${utteranceId}_${++utteranceSeq}"
         val isTest = utteranceId == "test"
-        val action: () -> Unit = {
+        val queuedGeneration = stopGeneration
+        val action = Runnable {
+            // A stop that happened while TTS was initialising must cancel this deferred action.
+            if (stopGeneration != queuedGeneration) return@Runnable
             activeUtteranceId = uniqueId
             activeIsTest = isTest
             val ttsVoice = voiceName?.let { name ->
@@ -482,13 +497,14 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
             tts.setSpeechRate(1f)
             tts.setPitch(1f)
             if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, uniqueId) != TextToSpeech.SUCCESS) {
-                finished(false)
+                finished(uniqueId, false)
             }
         }
-        if (ttsReady) action() else pendingTtsAction = action
+        if (ttsReady) action.run() else pendingTtsAction = action
     }
 
     fun stop() {
+        stopGeneration++
         pendingTtsAction = null
         activeUtteranceId = null
         activeIsTest = false
@@ -496,7 +512,12 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         _state.update { it.copy(speaking = false, previewingVoiceId = null) }
     }
 
-    private fun finished(completed: Boolean) {
+    private fun finished(id: String, completed: Boolean) {
+        // Only the first terminal callback for an utterance may publish timing.
+        synchronized(utteranceLock) {
+            if (activeUtteranceId != id) return
+            activeUtteranceId = null
+        }
         _state.update {
             it.copy(
                 speaking = false,

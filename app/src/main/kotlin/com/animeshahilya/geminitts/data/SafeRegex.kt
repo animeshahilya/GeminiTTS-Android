@@ -7,11 +7,18 @@ package com.animeshahilya.geminitts.data
 object SafeRegex {
 
     const val MAX_PATTERN = 200
+    private const val MAX_REPEAT = 64
+    private val BRACE = Regex("""\{(\d+)(?:,(\d*))?\}""")
 
     /** Returns an error explanation if [pattern] is unsafe or invalid, or null if safe. */
     fun validate(pattern: String): String? {
         if (pattern.isEmpty()) return "Enter a pattern."
         if (pattern.length > MAX_PATTERN) return "Pattern is too long (max $MAX_PATTERN characters)."
+        if (BRACE.findAll(pattern).any { m ->
+                (m.groupValues[1].toIntOrNull() ?: 0) > MAX_REPEAT ||
+                    (m.groupValues[2].takeIf { it.isNotEmpty() }?.toIntOrNull() ?: 0) > MAX_REPEAT
+            }
+        ) return "Pattern repeat is too large (max $MAX_REPEAT)."
         if (!backtracksSafely(pattern)) {
             return "Pattern has nested or multiple wildcards that could freeze speech."
         }
@@ -113,16 +120,23 @@ object SafeRegex {
 
     private fun repeatEnd(p: String, start: Int): Int {
         var i = start + 1
+        val lowerStart = i
         while (i < p.length && p[i] in '0'..'9') i++
+        val lower = p.substring(lowerStart, i).toIntOrNull() ?: return -1
         if (i == start + 1 || i >= p.length || p[i] != ',') return -1
         i++
+        val upperStart = i
         while (i < p.length && p[i] in '0'..'9') i++
+        val upper = p.substring(upperStart, i).toIntOrNull() ?: return -1
+        if (upper > MAX_REPEAT || upper < lower) return -1
         return if (i < p.length && p[i] == '}') i else -1
     }
 
     private fun exactEnd(p: String, start: Int): Int {
         var i = start + 1
+        val digitStart = i
         while (i < p.length && p[i] in '0'..'9') i++
-        return if (i > start + 1 && i < p.length && p[i] == '}') i else -1
+        if (i == digitStart || (p.substring(digitStart, i).toIntOrNull() ?: return -1) > MAX_REPEAT) return -1
+        return if (i < p.length && p[i] == '}') i else -1
     }
 }

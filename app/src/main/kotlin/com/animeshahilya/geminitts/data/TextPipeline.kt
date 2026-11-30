@@ -381,7 +381,8 @@ object TextPipeline {
         }
     }
 
-    private fun silenceFormattingSymbols(editor: SpanEditor, silencedSet: String) {
+    private fun silenceFormattingSymbols(editor: SpanEditor, silencedSymbols: String) {
+        val silencedSet = silencedSymbols.toHashSet()
         val cur = editor.current
         var hasTarget = false
         for (idx in 0 until cur.length) {

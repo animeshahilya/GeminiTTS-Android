@@ -29,9 +29,20 @@ class DictionaryAndBackupTest {
         assertNotNull(SafeRegex.validate("(?=OTP)"))
         assertNotNull(SafeRegex.validate("a{0}"))
         assertNotNull(SafeRegex.validate("(?<=xyz)"))
+        assertNotNull(SafeRegex.validate("a{1,1000000}b"))
+        assertNotNull(SafeRegex.validate("a{1000}b"))
         assertNull(SafeRegex.validate("\\bOTP\\b"))
         // Imported locale tags are canonicalised so UI and service lookups agree.
         assertEquals("en-US", LanguageOverride.fromMap(mapOf("localeTag" to "EN_us"))!!.localeTag)
+        // Unbounded symbol lists and literal patterns are rejected/capped at every entry point.
+        assertEquals(
+            com.animeshahilya.geminitts.data.TextOptions.MAX_SILENCED_SYMBOLS,
+            com.animeshahilya.geminitts.data.TextOptions.fromMap(
+                mapOf("silencedSymbols" to "x".repeat(5000))
+            ).silencedSymbols.length
+        )
+        assertFalse(DictionaryRule("x".repeat(500), "y").isValid())
+        assertFalse(DictionaryRule("ok", "y".repeat(5000)).isValid())
     }
 
     @Test fun backupNormalisesLanguageTagsAndEscapesSurrogates() {

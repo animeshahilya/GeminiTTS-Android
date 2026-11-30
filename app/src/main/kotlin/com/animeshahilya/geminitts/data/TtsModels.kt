@@ -75,6 +75,7 @@ data class TextOptions(
     )
 
     companion object {
+        const val MAX_SILENCED_SYMBOLS = 128
         const val DEFAULT_SILENCED_SYMBOLS = "*~_#|^\\<>"
         const val MARKDOWN_SYMBOLS = "*_~"
         const val CODE_SYMBOLS = "#|^\\<>"
@@ -89,7 +90,8 @@ data class TextOptions(
                 collapseRepeats = map.bool("collapseRepeats", true),
                 cleanMarkdown = map.bool("cleanMarkdown", false),
                 silenceSymbols = map.bool("silenceSymbols", false),
-                silencedSymbols = map.str("silencedSymbols", DEFAULT_SILENCED_SYMBOLS),
+                // Bounded: this set is tested for every character of every utterance.
+                silencedSymbols = map.str("silencedSymbols", DEFAULT_SILENCED_SYMBOLS).take(MAX_SILENCED_SYMBOLS),
                 digitGrouping = DigitGroupingMode.fromId(map.str("digitGrouping", DigitGroupingMode.OFF.id)),
                 digitGroupMinLen = map.int("digitGroupMinLen", 5).coerceIn(2, 10),
                 preserveLeadingZeros = map.bool("preserveLeadingZeros", false),

@@ -1,5 +1,6 @@
 package com.animeshahilya.geminitts.service
 
+import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
@@ -44,8 +45,15 @@ class RecentSpeechTile : TileService() {
             tile.subtitle = if (!enabled) {
                 "Off"
             } else {
-                val count = RecentSpeech.items().size
-                if (count > 0) "$count recent" else "Ready"
+                // Quick Settings is reachable while locked: do not reveal that anything was captured.
+                val locked = runCatching {
+                    val km = getSystemService(KeyguardManager::class.java)
+                    km != null && (km.isDeviceLocked || km.isKeyguardLocked)
+                }.getOrDefault(true)
+                if (locked) "Ready" else {
+                    val count = RecentSpeech.items().size
+                    if (count > 0) "$count recent" else "Ready"
+                }
             }
         }
         tile.updateTile()

@@ -60,37 +60,39 @@ object BackupRestore {
         val cleaned = raw.removePrefix("\uFEFF")
         val root = JsonCodec.parseObject(cleaned) ?: throw IllegalArgumentException("Unreadable JSON backup file.")
 
-        if ("voiceId" in root) prefs.voiceId = root["voiceId"]?.toString()?.takeIf { it.isNotBlank() }?.let(::voiceId)
-        if ("cacheEnabled" in root) prefs.cacheEnabled = root.bool("cacheEnabled", prefs.cacheEnabled)
-        if ("autoDownload" in root) prefs.autoDownload = root.bool("autoDownload", prefs.autoDownload)
-        if ("styleId" in root) {
-            prefs.styleId = ReadingStyle.sanitizeId(root.str("styleId", ReadingStyle.STANDARD))
-        }
+        // Collect writes first: a validation failure must not leave settings half-restored.
+        val pending = ArrayList<() -> Unit>()
+        if ("voiceId" in root) pending += { prefs.voiceId = root["voiceId"]?.toString()?.takeIf { it.isNotBlank() }?.let(::voiceId) }
+        if ("cacheEnabled" in root) pending += { prefs.cacheEnabled = root.bool("cacheEnabled", prefs.cacheEnabled) }
+        if ("autoDownload" in root) pending += { prefs.autoDownload = root.bool("autoDownload", prefs.autoDownload) }
+        if ("styleId" in root) pending += { prefs.styleId = ReadingStyle.sanitizeId(root.str("styleId", ReadingStyle.STANDARD)) }
 
         @Suppress("UNCHECKED_CAST")
         (root["customStyle"] as? Map<String, Any?>)?.let { cs ->
-            val cur = prefs.customStyle
-            prefs.customStyle = ReadingStyle.custom(
-                cs.float("speed", cur.speed),
-                cs.float("pitch", cur.pitch),
-                cs.int("sentencePauseMs", cur.sentencePauseMs),
-                cs.int("paragraphPauseMs", cur.paragraphPauseMs)
-            )
+            pending += {
+                val cur = prefs.customStyle
+                prefs.customStyle = ReadingStyle.custom(
+                    cs.float("speed", cur.speed),
+                    cs.float("pitch", cur.pitch),
+                    cs.int("sentencePauseMs", cur.sentencePauseMs),
+                    cs.int("paragraphPauseMs", cur.paragraphPauseMs)
+                )
+            }
         }
 
-        if ("baseSpeed" in root) prefs.baseSpeed = root.float("baseSpeed", prefs.baseSpeed)
-        if ("basePitch" in root) prefs.basePitch = root.float("basePitch", prefs.basePitch)
-        if ("volumePercent" in root) prefs.volumePercent = root.int("volumePercent", prefs.volumePercent)
-        if ("lockSpeed" in root) prefs.lockSpeed = root.bool("lockSpeed", prefs.lockSpeed)
-        if ("lockPitch" in root) prefs.lockPitch = root.bool("lockPitch", prefs.lockPitch)
-        if ("lockVolume" in root) prefs.lockVolume = root.bool("lockVolume", prefs.lockVolume)
-        if ("clarity" in root) prefs.clarityPreset = ClarityPreset.fromId(root.str("clarity", prefs.clarityPreset.id))
-        if ("leveler" in root) prefs.levelerEnabled = root.bool("leveler", prefs.levelerEnabled)
-        if ("trimSilence" in root) prefs.trimSilence = root.bool("trimSilence", prefs.trimSilence)
+        if ("baseSpeed" in root) pending += { prefs.baseSpeed = root.float("baseSpeed", prefs.baseSpeed) }
+        if ("basePitch" in root) pending += { prefs.basePitch = root.float("basePitch", prefs.basePitch) }
+        if ("volumePercent" in root) pending += { prefs.volumePercent = root.int("volumePercent", prefs.volumePercent) }
+        if ("lockSpeed" in root) pending += { prefs.lockSpeed = root.bool("lockSpeed", prefs.lockSpeed) }
+        if ("lockPitch" in root) pending += { prefs.lockPitch = root.bool("lockPitch", prefs.lockPitch) }
+        if ("lockVolume" in root) pending += { prefs.lockVolume = root.bool("lockVolume", prefs.lockVolume) }
+        if ("clarity" in root) pending += { prefs.clarityPreset = ClarityPreset.fromId(root.str("clarity", prefs.clarityPreset.id)) }
+        if ("leveler" in root) pending += { prefs.levelerEnabled = root.bool("leveler", prefs.levelerEnabled) }
+        if ("trimSilence" in root) pending += { prefs.trimSilence = root.bool("trimSilence", prefs.trimSilence) }
 
         @Suppress("UNCHECKED_CAST")
-        (root["textOptions"] as? Map<String, Any?>)?.let {
-            prefs.textOptions = TextOptions.fromMap(it)
+        (root["textOptions"] as? Map<String, Any?>)?.let { opts ->
+            pending += { prefs.textOptions = TextOptions.fromMap(opts) }
         }
 
         // Validate every collection before writing anything, so a malformed backup cannot
@@ -128,6 +130,7 @@ object BackupRestore {
             parsed
         }
 
+        pending.forEach { it() }
         if (overrides != null) prefs.languageOverrides = overrides
         if (profiles != null) prefs.appProfiles = profiles
         if (presets != null) prefs.presets = presets

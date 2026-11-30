@@ -296,7 +296,11 @@ class RecentSpeechActivity : ComponentActivity() {
         val clip = ClipData.newPlainText(getString(R.string.recent_speech_title), text)
         val extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
         clip.description.extras = extras
-        clipboard.setPrimaryClip(clip)
+        val ok = runCatching { clipboard.setPrimaryClip(clip) }.isSuccess
+        if (!ok) {
+            Toast.makeText(this, getString(R.string.recent_speech_copy_failed), Toast.LENGTH_SHORT).show()
+            return
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             Toast.makeText(this, getString(R.string.recent_speech_copied), Toast.LENGTH_SHORT).show()
         }

@@ -36,6 +36,7 @@
     <string name="recent_speech_stop">Stop speaking</string>
     <string name="recent_speech_copy">Copy text</string>
     <string name="recent_speech_copied">Copied to clipboard</string>
+    <string name="recent_speech_copy_failed">Could not copy to clipboard</string>
     <string name="close">Close</string>
     <string name="clear">Clear</string>
 
