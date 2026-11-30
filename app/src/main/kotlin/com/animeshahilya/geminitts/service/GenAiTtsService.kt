@@ -246,8 +246,7 @@ class GenAiTtsService : TextToSpeechService() {
             )
         } else null
         if (cancelled()) return
-        // Record only utterances that are about to be spoken, after cleanup and cancellation.
-        if (caller != null) RecentSpeech.record(prefs, text)
+        val recentText = if (caller != null) text else null
         val cachedClip = key?.let { cache.get(it) }
         val out = PcmProcessor(
             callback = callback,
@@ -270,17 +269,18 @@ class GenAiTtsService : TextToSpeechService() {
         val startedAt = SystemClock.elapsedRealtime()
         try {
             if (cachedClip != null) {
+                if (recentText != null) RecentSpeech.record(prefs, recentText)
                 out.start(cachedClip.sampleRate, cachedClip.channels)
                 out.pcm(cachedClip.pcm)
                 out.finish(cachedClip.sampleRate)
                 Log.d(TAG, "cache hit, ${voice?.name}, ${SystemClock.elapsedRealtime() - startedAt} ms")
                 return
             }
-            var result = speak(pieces, voice, language, out, cancelled, key)
+            var result = speak(pieces, voice, language, out, cancelled, key, recentText)
             if (result == PlatformSynth.Result.FAILED && voice != null && !out.started && !cancelled()) {
                 Log.w(TAG, "GenAI voice ${voice.name} failed, using the standard ${language.toLanguageTag()} voice")
                 synth.forget()
-                result = speak(pieces, null, language, out, cancelled, null)
+                result = speak(pieces, null, language, out, cancelled, null, recentText)
             }
             if (result == PlatformSynth.Result.FAILED) fail(callback, cancelled)
         } catch (_: InterruptedIOException) {
@@ -311,7 +311,8 @@ class GenAiTtsService : TextToSpeechService() {
         language: Locale,
         out: PcmProcessor,
         cancelled: () -> Boolean,
-        key: String?
+        key: String?,
+        recordText: CharSequence? = null
     ): PlatformSynth.Result {
         var sampleRate = 24_000
         var channels = 1
@@ -341,7 +342,13 @@ class GenAiTtsService : TextToSpeechService() {
                     }
                     is PlatformSynth.Event.Audio -> {
                         val now = SystemClock.elapsedRealtime()
-                        if (firstAudioMs < 0) firstAudioMs = now - startedAt else maxGapMs = maxOf(maxGapMs, now - lastAudioAt)
+                        if (firstAudioMs < 0) {
+                            firstAudioMs = now - startedAt
+                            // Only record speech that actually produced audio; failures never enter the buffer.
+                            if (recordText != null) RecentSpeech.record(prefs, recordText)
+                        } else {
+                            maxGapMs = maxOf(maxGapMs, now - lastAudioAt)
+                        }
                         lastAudioAt = now
                         audioBytes += event.bytes.size
                         emit(event.bytes)

@@ -41,6 +41,10 @@ class DictionaryAndBackupTest {
         val json = JsonCodec.stringify(mapOf("rule" to "a\uD800b"))
         assertFalse(json.contains("\uD800"))
         assertTrue(json.contains("\\ud800"))
+        assertEquals("a\uD800b", JsonCodec.parseObject(json)?.get("rule"))
+        // A normal surrogate pair (emoji) must survive the escape-and-parse round trip too.
+        val emoji = "Hi 😀"
+        assertEquals(emoji, JsonCodec.parseObject(JsonCodec.stringify(mapOf("x" to emoji)))?.get("x"))
     }
 
     @Test fun singleCharacterAndLanguageScopedRules() {

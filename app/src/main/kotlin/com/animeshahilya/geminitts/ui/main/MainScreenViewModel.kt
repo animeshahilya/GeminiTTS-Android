@@ -123,7 +123,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
             override fun onAudioAvailable(id: String?, audio: ByteArray?) {
-                if (id == activeUtteranceId && activeIsTest && !firstAudioSeen) {
+                if (id != null && id == activeUtteranceId && activeIsTest && !firstAudioSeen) {
                     firstAudioSeen = true
                     _state.update { it.copy(firstAudioMs = SystemClock.elapsedRealtime() - startedAt) }
                 }

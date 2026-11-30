@@ -74,6 +74,10 @@ class AudioCache private constructor(context: Context) {
             }
             file.setLastModified(System.currentTimeMillis()) // keeps eviction least-recently-used
             memory.put(key, clip)
+            if (clearing || clearGeneration != generation) {
+                memory.remove(key)
+                return null
+            }
             clip
         } catch (e: Exception) {
             Log.w(TAG, "Dropping unreadable cache entry", e)
@@ -84,8 +88,15 @@ class AudioCache private constructor(context: Context) {
 
     fun put(key: String, clip: Clip) {
         if (clearing || clip.pcm.isEmpty() || clip.pcm.size > MAX_ENTRY_BYTES) return
+        val generation = clearGeneration
         memory.put(key, clip)
+        // clear() may have evicted memory between our check and this put.
+        if (clearing || clearGeneration != generation) {
+            memory.remove(key)
+            return
+        }
         io.execute {
+            if (clearing || clearGeneration != generation) return@execute
             val tmp = File(dir, "$key.tmp")
             try {
                 DataOutputStream(tmp.outputStream().buffered()).use { out ->
