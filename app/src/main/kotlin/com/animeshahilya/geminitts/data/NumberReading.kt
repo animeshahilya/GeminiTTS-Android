@@ -17,7 +17,9 @@ object NumberReading {
         // which keeps hyphenated dates and phone prefixes out of the digit splitter.
         """(?<![\p{L}\d.,/$€£¥₹+])(?<!\d[\-:])([Xx*•]{2,}[ -]?)?(\d{2,}(?:[ -]\d{2,})*)(?![\d.,:%/]?\d)(?![\p{L}%])"""
     )
-    private val DATE_HYPHEN = Regex("""(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-\d{4})""")
+    private val DATE_HYPHEN = Regex(
+        """(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-\d{4}|\d{1,2}-\d{4}|\d{4}-\d{1,2})"""
+    )
     private val MONEY_BEFORE = Regex("""(?iu)(?:[$€£¥₹]|(?<![\p{L}\p{M}])(?:rs\.?|re\.?|रु\.?|inr|usd|eur|gbp|jpy))\s*$""")
     private val MONEY_AFTER = Regex("""(?iu)^\s*(?:[€¥₹$£]|(?:rs|rupees?|dollars?|euros?|pounds?|yen|usd|inr|eur|gbp|jpy|paise|cents?|रुपये|रुपया|पैसे|पैसा)(?![\p{L}\p{M}]))""")
 

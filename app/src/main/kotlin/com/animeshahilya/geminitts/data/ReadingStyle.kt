@@ -3,7 +3,12 @@ package com.animeshahilya.geminitts.data
 import android.text.Spanned
 import android.text.style.TtsSpan
 
-private val TITLES = setOf("Dr", "Mr", "Mrs", "Ms", "St", "Sr", "Jr", "Prof", "Gen", "Rev", "Hon", "Inc", "Ltd", "Co", "No")
+private val TITLES = setOf(
+    "Dr", "Mr", "Mrs", "Ms", "St", "Sr", "Jr", "Prof", "Gen", "Rev", "Hon",
+    "Inc", "Ltd", "Co", "No", "Ave", "Rd", "Mt", "Ft", "Blvd", "Ste", "Apt",
+    "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Sept", "Oct", "Nov", "Dec",
+    "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "vs", "etc", "e.g", "i.e"
+)
 
 /**
  * How text is read, on top of what the app asks for: a speed and pitch factor (multiplied with the

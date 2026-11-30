@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -121,8 +120,8 @@ fun PreferenceRow(title: String, summary: String, onClick: () -> Unit) {
 
 @Composable
 fun SwitchRow(title: String, summary: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val onText = stringResource(R.string.state_on)
-    val offText = stringResource(R.string.state_off)
+    val onText = stringResource(R.string.tts_state_on)
+    val offText = stringResource(R.string.tts_state_off)
     Row(
         Modifier
             .fillMaxWidth()
@@ -143,8 +142,8 @@ fun SwitchRow(title: String, summary: String, checked: Boolean, onChange: (Boole
 
 @Composable
 fun CheckboxRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val checkedText = stringResource(R.string.state_checked)
-    val uncheckedText = stringResource(R.string.state_not_checked)
+    val checkedText = stringResource(R.string.tts_state_checked)
+    val uncheckedText = stringResource(R.string.tts_state_not_checked)
     Row(
         Modifier
             .fillMaxWidth()

@@ -130,7 +130,15 @@ data class LanguageOverride(
             }
 
         fun fromMap(map: Map<String, Any?>): LanguageOverride? {
-            val tag = map.str("localeTag", "").trim().replace('_', '-')
+            val tag = map.str("localeTag", "").trim().replace('_', '-').let {
+                val parts = it.split('-')
+                if (parts.isEmpty() || parts[0].isEmpty()) ""
+                else (listOf(parts[0].lowercase()) + parts.drop(1).map { part ->
+                    if (part.length == 2) part.uppercase()
+                    else if (part.length == 4) part.replaceFirstChar { c -> c.uppercaseChar() }
+                    else part
+                }).joinToString("-")
+            }
             if (tag.isEmpty()) return null
             return LanguageOverride(
                 localeTag = tag,

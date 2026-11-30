@@ -35,6 +35,9 @@ import java.util.Locale
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
+/** Fixed demo fixture: its markdown, URL, camelCase, digits and emoji exercise the text rules. */
+private const val DEFAULT_TEST_INPUT = "**OTP** 482910 for getUserName at https://example.com?id=1234567890 😂😂😂😂"
+
 @Composable
 internal fun TextSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
     val opts = state.textOptions
@@ -164,8 +167,7 @@ internal fun TextSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
     }
 
     HorizontalDivider()
-    val defaultTestInput = stringResource(R.string.settings_text_test_default)
-    var testInput by rememberSaveable { mutableStateOf(defaultTestInput) }
+    var testInput by rememberSaveable { mutableStateOf(DEFAULT_TEST_INPUT) }
     OutlinedTextField(
         value = testInput,
         onValueChange = { testInput = it },

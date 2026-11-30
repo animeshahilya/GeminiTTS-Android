@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,7 +72,7 @@ internal fun UtilitiesSettingsPage(state: UiState, viewModel: MainScreenViewMode
                 .semantics { contentDescription = sleepOffDescription }
         ) { Text(stringResource(R.string.settings_utilities_sleep_off_label)) }
         listOf(15, 30, 45, 60).forEach { mins ->
-            val minutesDescription = stringResource(R.string.settings_utilities_minutes_description, mins)
+            val minutesDescription = pluralStringResource(R.plurals.settings_utilities_minutes_description, mins, mins)
             val minutesLabel = stringResource(R.string.settings_utilities_minutes_short, mins)
             FilledTonalButton(
                 onClick = { viewModel.armSleepTimer(mins) },

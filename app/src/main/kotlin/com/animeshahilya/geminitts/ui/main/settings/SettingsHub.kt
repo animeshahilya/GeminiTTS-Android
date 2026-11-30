@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.DigitGroupingMode
@@ -53,7 +54,7 @@ internal fun SettingsHub(state: UiState, onNavigate: (SettingsPage) -> Unit) {
     val appSummary = if (state.appProfiles.isEmpty()) {
         stringResource(R.string.settings_hub_apps_none)
     } else {
-        stringResource(R.string.settings_hub_apps_count, state.appProfiles.size)
+        pluralStringResource(R.plurals.settings_hub_apps_count, state.appProfiles.size, state.appProfiles.size)
     }
     val activePresetName = state.activePresetName
     val presetSummary = if (activePresetName != null) {
@@ -61,7 +62,7 @@ internal fun SettingsHub(state: UiState, onNavigate: (SettingsPage) -> Unit) {
     } else if (state.presets.isEmpty()) {
         stringResource(R.string.settings_hub_preset_none)
     } else {
-        stringResource(R.string.settings_hub_preset_count, state.presets.size)
+        pluralStringResource(R.plurals.settings_hub_preset_count, state.presets.size, state.presets.size)
     }
     // Tick while a timer is armed so the hub doesn't keep claiming "armed" after it expires.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }

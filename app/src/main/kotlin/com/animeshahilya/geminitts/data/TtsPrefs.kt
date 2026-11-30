@@ -330,7 +330,11 @@ class TtsPrefs(context: Context) {
             val jsonRaw = prefs.getString(KEY_RULES_JSON, null)
             if (jsonRaw != null) {
                 return rulesCache.get(jsonRaw) { raw ->
-                    JsonCodec.parseArray(raw).orEmpty().mapObjects(DictionaryRule::fromMap)
+                    val parsed = JsonCodec.parseArray(raw)?.mapObjects(DictionaryRule::fromMap)
+                    // A corrupt or all-invalid blob must not silently wipe the existing dictionary.
+                    if (parsed == null || (parsed.isEmpty() && raw.trim() != "[]")) {
+                        parseLegacyRules(prefs.getString(KEY_RULES, null).orEmpty())
+                    } else parsed
                 }
             }
             val legacyRaw = prefs.getString(KEY_RULES, null).orEmpty()

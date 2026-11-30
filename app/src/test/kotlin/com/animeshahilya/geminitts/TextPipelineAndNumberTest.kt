@@ -68,6 +68,7 @@ class TextPipelineAndNumberTest {
         assertEquals("PIN-1 2 3 4", TextPipeline.process("PIN-1234", opts, emptyDict).toString())
         // Hyphenated dates and phone prefixes must stay intact.
         assertEquals("Date 01-02-2025", TextPipeline.process("Date 01-02-2025", opts, emptyDict).toString())
+        assertEquals("Ref:01-2025", TextPipeline.process("Ref:01-2025", opts, emptyDict).toString())
         assertEquals("Call +919876543210", TextPipeline.process("Call +919876543210", opts, emptyDict).toString())
         assertEquals("1 lakh point 5 0 rupees", TextPipeline.process("₹1,00,000.50", opts, emptyDict).toString())
         assertEquals("5 lakh", TextPipeline.process("5l", opts, emptyDict).toString())

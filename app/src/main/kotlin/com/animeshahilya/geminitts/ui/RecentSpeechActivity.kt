@@ -134,10 +134,16 @@ class RecentSpeechActivity : ComponentActivity() {
             isLocked = lockedNow
             now = t
             items = if (lockedNow) emptyList() else RecentSpeech.items(t, beforeMs)
+            // Never leave an item open for replay/spell/copy once the device locks or capture is off.
+            if (lockedNow || !prefs.recentSpeechEnabled) {
+                stopSpeech()
+                selected = null
+                spellNotice = null
+            }
         }
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { stopSpeech() }
 
-        if (selected == null) {
+        if (selected == null || isLocked || !prefs.recentSpeechEnabled) {
             AlertDialog(
                 onDismissRequest = { stopSpeech(); finish() },
                 title = { Text(stringResource(R.string.recent_speech_title), modifier = Modifier.semantics { heading() }) },

@@ -167,13 +167,14 @@ class GenAiTtsService : TextToSpeechService() {
         val cancelled = { generation.get() != gen }
 
         val caller = CallerTracker.callerPackage(this, request.callerUid)
-        if (caller != null) {
-            if (prefs.isSleepStopped() && !CallerTracker.isSpokenAccessibilityService(this, caller)) {
-                fail(callback, cancelled, TextToSpeech.ERROR_SERVICE)
-                return
-            }
-            prefs.noteSeenApp(caller)
+        // Fail closed: an unresolvable external caller must not bypass the sleep timer.
+        if (prefs.isSleepStopped() && !CallerTracker.isSelf(request.callerUid) &&
+            !CallerTracker.isSpokenAccessibilityService(this, caller)
+        ) {
+            fail(callback, cancelled, TextToSpeech.ERROR_SERVICE)
+            return
         }
+        if (caller != null) prefs.noteSeenApp(caller)
 
         val appProfile = caller?.let { prefs.appProfiles[it] }
         val rawText = request.charSequenceText ?: ""
@@ -223,7 +224,10 @@ class GenAiTtsService : TextToSpeechService() {
             .onFailure { Log.e(TAG, "Text cleanup failed, reading the text as sent", it) }
             .getOrDefault(rawText)
         if (text.isBlank()) {
-            if (!cancelled()) PcmProcessor(callback, cancelled).finish()
+            if (!cancelled()) {
+                runCatching { PcmProcessor(callback, cancelled).finish() }
+                    .onFailure { fail(callback, cancelled) }
+            }
             return
         }
         val isSingleChar = prefs.levelerEnabled && TextPipeline.isSingleCharacter(text)
@@ -269,9 +273,9 @@ class GenAiTtsService : TextToSpeechService() {
         val startedAt = SystemClock.elapsedRealtime()
         try {
             if (cachedClip != null) {
-                if (recentText != null) RecentSpeech.record(prefs, recentText)
                 out.start(cachedClip.sampleRate, cachedClip.channels)
                 out.pcm(cachedClip.pcm)
+                if (recentText != null) RecentSpeech.record(prefs, recentText)
                 out.finish(cachedClip.sampleRate)
                 Log.d(TAG, "cache hit, ${voice?.name}, ${SystemClock.elapsedRealtime() - startedAt} ms")
                 return
@@ -317,9 +321,15 @@ class GenAiTtsService : TextToSpeechService() {
         var sampleRate = 24_000
         var channels = 1
         var keep: ByteArrayOutputStream? = key?.let { ByteArrayOutputStream(64 * 1024) }
+        var recorded = false
         fun emit(bytes: ByteArray) {
             out.start(sampleRate, channels)
             out.pcm(bytes)
+            if (!recorded && recordText != null) {
+                // Only record speech whose audio actually reached the callback.
+                RecentSpeech.record(prefs, recordText)
+                recorded = true
+            }
             keep?.let { if (it.size() + bytes.size > AudioCache.MAX_ENTRY_BYTES) keep = null else it.write(bytes) }
         }
         val startedAt = SystemClock.elapsedRealtime()
@@ -344,8 +354,6 @@ class GenAiTtsService : TextToSpeechService() {
                         val now = SystemClock.elapsedRealtime()
                         if (firstAudioMs < 0) {
                             firstAudioMs = now - startedAt
-                            // Only record speech that actually produced audio; failures never enter the buffer.
-                            if (recordText != null) RecentSpeech.record(prefs, recordText)
                         } else {
                             maxGapMs = maxOf(maxGapMs, now - lastAudioAt)
                         }

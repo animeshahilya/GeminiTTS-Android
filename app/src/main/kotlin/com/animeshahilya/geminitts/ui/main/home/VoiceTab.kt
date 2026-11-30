@@ -56,6 +56,9 @@ import java.util.Locale
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
+/** Fixed test utterance: translating it would change what the TTS engine is asked to say. */
+private const val SAMPLE_SPEECH_TEXT = "Home screen, page 1 of 3. Double-tap to activate Chrome."
+
 @Composable
 fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () -> Unit) {
     val context = LocalContext.current
@@ -175,7 +178,7 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
         }
     }
 
-    val tryStateDescription = if (tryExpanded) stringResource(R.string.state_expanded) else stringResource(R.string.state_collapsed)
+    val tryStateDescription = if (tryExpanded) stringResource(R.string.tts_state_expanded) else stringResource(R.string.tts_state_collapsed)
     val tryContentDescription = stringResource(R.string.home_try_setup_description, state.testLocale.label())
     val trySummary = stringResource(R.string.home_test_setup_summary, state.testLocale.label())
     val showHideLabel = if (tryExpanded) stringResource(R.string.home_hide) else stringResource(R.string.home_show)
@@ -208,8 +211,7 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    val sampleText = stringResource(R.string.home_sample_speech_text)
-                    var text by rememberSaveable { mutableStateOf(sampleText) }
+                    var text by rememberSaveable { mutableStateOf(SAMPLE_SPEECH_TEXT) }
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },

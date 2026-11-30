@@ -28,7 +28,10 @@ class DictionaryAndBackupTest {
         assertNotNull(SafeRegex.validate("\\b"))
         assertNotNull(SafeRegex.validate("(?=OTP)"))
         assertNotNull(SafeRegex.validate("a{0}"))
+        assertNotNull(SafeRegex.validate("(?<=xyz)"))
         assertNull(SafeRegex.validate("\\bOTP\\b"))
+        // Imported locale tags are canonicalised so UI and service lookups agree.
+        assertEquals("en-US", LanguageOverride.fromMap(mapOf("localeTag" to "EN_us"))!!.localeTag)
     }
 
     @Test fun backupNormalisesLanguageTagsAndEscapesSurrogates() {

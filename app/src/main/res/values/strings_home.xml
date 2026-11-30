@@ -24,7 +24,6 @@
     <string name="home_test_setup_summary">Test voice, speed, clarity and rules in %1$s</string>
     <string name="home_hide">Hide</string>
     <string name="home_show">Show</string>
-    <string name="home_sample_speech_text">Home screen, page 1 of 3. Double-tap to activate Chrome.</string>
     <string name="home_text_to_speak">Text to speak</string>
     <string name="home_language_label">Language: %1$s</string>
     <string name="home_speak">Speak</string>

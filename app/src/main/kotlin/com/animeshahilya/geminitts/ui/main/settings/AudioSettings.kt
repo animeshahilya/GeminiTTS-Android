@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.animeshahilya.geminitts.R
@@ -77,7 +78,7 @@ internal fun AudioSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
     val cachedMb = "%.1f".format(Locale.ROOT, state.cachedBytes / (1024f * 1024f))
     SwitchRow(
         stringResource(R.string.settings_audio_remember_phrases),
-        stringResource(R.string.settings_audio_cache_summary, state.cachedPhrases, cachedMb),
+        pluralStringResource(R.plurals.settings_audio_cache_summary, state.cachedPhrases, state.cachedPhrases, cachedMb),
         state.cacheEnabled,
         viewModel::setCacheEnabled
     )

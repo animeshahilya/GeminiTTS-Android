@@ -7,6 +7,7 @@
 *   **Privacy**: The Recent speech tile no longer re-enables capture after you turn it off, and both entry points hide speech recorded before you opened the viewer. Only text about to be spoken is recorded.
 *   **Reading & settings**: OTP/PIN codes attached with `:` or `-`, Indian decimal amounts, lowercase `lakh` shorthand, and restored language tags with underscores are handled correctly. Short words like "Hi." no longer swallow sentence pauses, and pronunciation regexes cannot inject text at zero-width matches. TalkBack announces switches, checkboxes and radio rows once, with their state.
 *   **Screen reader polish**: Dropdowns announce the selected option, voice previews announce speaking/idle state, completed language downloads are announced without reading every progress tick, and the text-processing preview is a live region. Dialog drafts survive rotation, and the Sleep timer summary updates when the timer expires. Settings rows are announced as buttons with their state, and the remaining screen copy has moved into string resources so the interface can be translated.
+*   **Privacy & data safety**: Android auto-backup no longer restores the Recent speech opt-in. Recent speech cannot be replayed or copied while the phone is locked or capture is off, and only speech that actually played is recorded. The sleep timer now applies even when a caller's identity cannot be resolved. Imports are capped and validated before replacing settings, so a malformed backup cannot silently wipe your dictionary.
 
 ## 1.1
 

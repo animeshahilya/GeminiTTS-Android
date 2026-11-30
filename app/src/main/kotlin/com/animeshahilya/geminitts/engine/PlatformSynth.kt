@@ -64,8 +64,8 @@ class PlatformSynth(context: Context) {
 
     // Installed engine voices by ML Kit name ("hi-in-x-star02"), refreshed at most every MISS_RECHECK_MS
     // so a voice that finishes downloading is picked up. Also read from binder threads (onGetVoices).
-    @Volatile private var installed: Map<String, Voice> = emptyMap()
-    @Volatile private var installedAt = 0L
+    private data class InstalledVoices(val voices: Map<String, Voice>, val atMs: Long)
+    @Volatile private var installedSnapshot = InstalledVoices(emptyMap(), 0L)
 
     private fun connect() {
         tts?.shutdown()
@@ -118,17 +118,21 @@ class PlatformSynth(context: Context) {
      */
     fun installedVoice(name: String?): Voice? {
         if (name.isNullOrBlank()) return null
-        installed[name.lowercase()]?.let { return it }
+        val snapshot = installedSnapshot
+        snapshot.voices[name.lowercase()]?.let { return it }
         val now = SystemClock.elapsedRealtime()
-        if (installedAt != 0L && now - installedAt < MISS_RECHECK_MS) return null
+        if (snapshot.atMs != 0L && now - snapshot.atMs < MISS_RECHECK_MS) return null
         if (!awaitReady()) return null
         val voices = runCatching { tts?.voices }.getOrNull() ?: return null
         if (voices.isEmpty()) return null
-        installed = voices
-            .filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
-            .associateBy { it.name.removeSuffix("-local").lowercase() }
-        installedAt = now
-        installed[name.lowercase()]?.let { return it }
+        // Publish map and timestamp as one immutable snapshot so readers never see a fresh map
+        // paired with a stale "recent miss" timestamp.
+        installedSnapshot = InstalledVoices(
+            voices.filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
+                .associateBy { it.name.removeSuffix("-local").lowercase() },
+            now
+        )
+        installedSnapshot.voices[name.lowercase()]?.let { return it }
         val listed = voices.firstOrNull { it.name.removeSuffix("-local").equals(name, true) }
         Log.d(TAG, "Voice $name: ${if (listed == null) "not offered by the engine" else "listed but not installed, ${listed.features}"}")
         return null
@@ -136,8 +140,7 @@ class PlatformSynth(context: Context) {
 
     /** Re-reads the installed voices on the next lookup, e.g. after one stopped working. */
     fun forget() {
-        installedAt = 0L
-        installed = emptyMap()
+        installedSnapshot = InstalledVoices(emptyMap(), 0L)
     }
 
     /**

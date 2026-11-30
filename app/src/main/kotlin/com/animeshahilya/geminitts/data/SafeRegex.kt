@@ -21,7 +21,7 @@ object SafeRegex {
             return "That pattern isn't a valid regular expression."
         }
         // Probing only "" misses patterns like \b or (?=OTP) that match empty inside real text.
-        val probes = listOf("", "a", "a b", "0a", "OTP 12")
+        val probes = listOf("", "a", "a b", "0a", "OTP 12", "xyz abc", "Mr. Smith 12")
         if (probes.any { probe -> compiled.findAll(probe).any { it.range.isEmpty() } }) {
             return "Pattern cannot match empty text (like .* or ^)."
         }

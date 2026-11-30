@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+. Settings live in device-protected storage, which isn't backed up by default. -->
+<!-- Settings are backed up only through the app's explicit JSON export. No domain is included,
+     so neither cloud backup nor device transfer can restore the Recent speech opt-in. -->
 <data-extraction-rules>
-    <cloud-backup>
-        <include domain="device_sharedpref" path="tts_prefs.xml" />
-    </cloud-backup>
-    <device-transfer>
-        <include domain="device_sharedpref" path="tts_prefs.xml" />
-    </device-transfer>
+    <cloud-backup />
+    <device-transfer />
 </data-extraction-rules>

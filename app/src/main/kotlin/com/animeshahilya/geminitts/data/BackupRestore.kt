@@ -11,6 +11,14 @@ object BackupRestore {
 
     const val BACKUP_VERSION = 1
     const val MAX_IMPORT_CHARS = 5 * 1024 * 1024
+    const val MAX_RULES = 500
+    const val MAX_PRESETS = 50
+    const val MAX_OVERRIDES = 100
+    const val MAX_PROFILES = 100
+
+    private fun checkCount(size: Int, max: Int, label: String) {
+        require(size <= max) { "Too many $label in this file (max $max)." }
+    }
 
     fun exportBackupJson(prefs: TtsPrefs): String {
         val custom = prefs.customStyle
@@ -85,30 +93,45 @@ object BackupRestore {
             prefs.textOptions = TextOptions.fromMap(it)
         }
 
-        (root["languageOverrides"] as? List<*>)?.let { arr ->
-            prefs.languageOverrides = LanguageOverride.parseMap(arr)
+        // Validate every collection before writing anything, so a malformed backup cannot
+        // leave the user's existing settings silently replaced with empty collections.
+        val overrides = (root["languageOverrides"] as? List<*>)?.let { arr ->
+            checkCount(arr.size, MAX_OVERRIDES, "language overrides")
+            val parsed = LanguageOverride.parseMap(arr)
+            require(parsed.size == arr.size) { "Some language overrides in this file are invalid." }
+            parsed
         }
-
-        (root["appProfiles"] as? List<*>)?.let { arr ->
-            prefs.appProfiles = AppProfile.parseMap(arr)
+        val profiles = (root["appProfiles"] as? List<*>)?.let { arr ->
+            checkCount(arr.size, MAX_PROFILES, "app profiles")
+            val parsed = AppProfile.parseMap(arr)
+            require(parsed.size == arr.size) { "Some app profiles in this file are invalid." }
+            parsed
         }
-
-        (root["presets"] as? List<*>)?.let { arr ->
-            prefs.presets = VoicePreset.parseList(arr)
+        val presets = (root["presets"] as? List<*>)?.let { arr ->
+            checkCount(arr.size, MAX_PRESETS, "presets")
+            val parsed = VoicePreset.parseList(arr)
+            require(parsed.size == arr.size) { "Some presets in this file are invalid." }
+            parsed
         }
-
         var ruleCount = prefs.rules.size
         var skippedRules = 0
-        (root["dictionary"] as? List<*>)?.let { arr ->
-            val rules = ArrayList<DictionaryRule>()
+        val rules = (root["dictionary"] as? List<*>)?.let { arr ->
+            checkCount(arr.size, MAX_RULES, "dictionary rules")
+            val parsed = ArrayList<DictionaryRule>()
             for (item in arr) {
                 @Suppress("UNCHECKED_CAST")
-                val parsed = (item as? Map<String, Any?>)?.let(DictionaryRule::fromMap)
-                if (parsed != null && parsed.isValid()) rules += parsed else skippedRules++
+                val rule = (item as? Map<String, Any?>)?.let(DictionaryRule::fromMap)
+                if (rule != null && rule.isValid()) parsed += rule else skippedRules++
             }
-            prefs.rules = rules
-            ruleCount = rules.size
+            require(parsed.isNotEmpty() || arr.isEmpty()) { "No valid dictionary rules in this file." }
+            ruleCount = parsed.size
+            parsed
         }
+
+        if (overrides != null) prefs.languageOverrides = overrides
+        if (profiles != null) prefs.appProfiles = profiles
+        if (presets != null) prefs.presets = presets
+        if (rules != null) prefs.rules = rules
         return ImportResult(ruleCount, skippedRules)
     }
 
@@ -138,7 +161,10 @@ object BackupRestore {
                 caseSensitive = caseSensitive,
                 language = language
             )
-            if (rule.isValid()) rules += rule
+            if (rule.isValid()) {
+                require(rules.size < MAX_RULES) { "Too many dictionary rules in this file (max $MAX_RULES)." }
+                rules += rule
+            }
         }
         return rules
     }

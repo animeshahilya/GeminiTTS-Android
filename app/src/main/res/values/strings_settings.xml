@@ -16,10 +16,16 @@
     <string name="settings_hub_feature_tech_words">Tech words</string>
     <string name="settings_hub_text_standard">Standard Unicode &amp; repeat cleaning</string>
     <string name="settings_hub_apps_none">No app overrides yet</string>
-    <string name="settings_hub_apps_count">%1$d app(s) customized</string>
+    <plurals name="settings_hub_apps_count">
+        <item quantity="one">%1$d app customized</item>
+        <item quantity="other">%1$d apps customized</item>
+    </plurals>
     <string name="settings_hub_preset_active">Active: %1$s</string>
     <string name="settings_hub_preset_none">Save setups for one-tap switching</string>
-    <string name="settings_hub_preset_count">%1$d saved</string>
+    <plurals name="settings_hub_preset_count">
+        <item quantity="one">%1$d saved</item>
+        <item quantity="other">%1$d saved</item>
+    </plurals>
     <string name="settings_hub_sleep_off">Sleep timer off</string>
     <string name="settings_hub_sleep_active">Sleep timer active</string>
     <string name="settings_hub_sleep_armed">Sleep timer armed</string>
@@ -47,7 +53,10 @@
     <string name="settings_audio_trim_silence_summary">Strips initial dead air on swipes and cached clips.</string>
     <string name="settings_audio_section_cache">Saved audio cache</string>
     <string name="settings_audio_remember_phrases">Remember spoken phrases</string>
-    <string name="settings_audio_cache_summary">%1$d phrases (%2$s MB cached, up to 64 MB).</string>
+    <plurals name="settings_audio_cache_summary">
+        <item quantity="one">%1$d phrase (%2$s MB cached, up to 64 MB).</item>
+        <item quantity="other">%1$d phrases (%2$s MB cached, up to 64 MB).</item>
+    </plurals>
     <string name="settings_audio_clear_cache">Clear saved audio</string>
 
     <!-- TextSettings -->
@@ -81,7 +90,6 @@
     <string name="settings_text_short_urls_summary">Reads domain and path without https://www. or tracking parameters.</string>
     <string name="settings_text_tech_words">Tech words &amp; acronyms</string>
     <string name="settings_text_tech_words_summary">Pronounces ChatGPT, UPI, OTP, GPay, JSON and similar terms clearly.</string>
-    <string name="settings_text_test_default">**OTP** 482910 for getUserName at https://example.com?id=1234567890 😂😂😂😂</string>
     <string name="settings_text_test_label">Test text processing</string>
     <string name="settings_text_output">Output: %1$s</string>
 
@@ -117,7 +125,10 @@
     <string name="settings_utilities_sleep_pausing_status">Pausing reading apps %1$s (TalkBack never pauses).</string>
     <string name="settings_utilities_sleep_off_description">Turn off sleep timer</string>
     <string name="settings_utilities_sleep_off_label">Off</string>
-    <string name="settings_utilities_minutes_description">%1$d minutes</string>
+    <plurals name="settings_utilities_minutes_description">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
     <string name="settings_utilities_minutes_short">%1$dm</string>
     <string name="settings_utilities_recent_title">Recent speech</string>
     <string name="settings_utilities_capture_recent">Capture recent speech in memory</string>

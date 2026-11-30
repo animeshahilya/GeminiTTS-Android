@@ -17,13 +17,22 @@ object CallerTracker {
 
     private val uidCache = ConcurrentHashMap<Int, String>()
 
-    /** Caller's primary package name, or null for this app itself or unknown UIDs. */
+    /** True when the UID belongs to this app (its own preview/test playback). */
+    fun isSelf(uid: Int): Boolean = uid < 0 || uid == Process.myUid()
+
+    /**
+     * Caller's package name, or null for this app itself and for UIDs that cannot be resolved
+     * unambiguously. Failures and shared UIDs are deliberately not cached: a transient miss must
+     * not be permanent, and picking one package from a shared UID would misattribute profiles.
+     */
     fun callerPackage(context: Context, uid: Int): String? {
-        if (uid < 0 || uid == Process.myUid()) return null
-        return uidCache.getOrPut(uid) {
-            val pkgs = runCatching { context.packageManager.getPackagesForUid(uid) }.getOrNull()
-            pickPackage(pkgs)
-        }.ifEmpty { null }
+        if (isSelf(uid)) return null
+        uidCache[uid]?.let { return it }
+        val pkgs = runCatching { context.packageManager.getPackagesForUid(uid) }.getOrNull()
+        if (pkgs == null || pkgs.size != 1 || pkgs[0].isBlank()) return null
+        val pkg = pkgs[0]
+        uidCache[uid] = pkg
+        return pkg
     }
 
     internal fun pickPackage(packages: Array<String>?): String {

@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older. Settings live in device-protected storage, which isn't backed up by default. -->
-<full-backup-content>
-    <include domain="device_sharedpref" path="tts_prefs.xml" />
-</full-backup-content>
