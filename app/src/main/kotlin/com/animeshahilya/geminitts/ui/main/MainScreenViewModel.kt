@@ -1,6 +1,7 @@
 package com.animeshahilya.geminitts.ui.main
 
 import android.app.Application
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
@@ -151,7 +152,14 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         })
     }
 
+    // Quick Settings tiles write the same preferences without pausing this Activity.
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        refreshEngineCheck()
+        refreshRecentSpeechCount()
+    }
+
     init {
+        prefs.addListener(prefsListener)
         refreshCacheStats()
         viewModelScope.launch {
             allVoices = try {
@@ -416,7 +424,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         if (voiceChanged) launchStatusCheck()
     }
 
-    private fun syncPrefsToState(message: String?) {
+    /** Null means "keep the current message"; resolving it inside update avoids a snackbar race. */
+    private fun syncPrefsToState(message: String? = null) {
         _state.update { current ->
             val resolvedVoice = prefs.voiceId?.takeIf { id ->
                 current.voices.isEmpty() || current.voices.any { it.id == id }
@@ -436,7 +445,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                 totalMs = current.totalMs,
                 cachedPhrases = current.cachedPhrases,
                 cachedBytes = current.cachedBytes,
-                statusMessage = message
+                statusMessage = message ?: current.statusMessage
             )
         }
     }
@@ -529,7 +538,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun refreshEngineCheck() {
-        syncPrefsToState(_state.value.statusMessage)
+        syncPrefsToState()
         _state.update { it.copy(isDefaultEngine = tts.defaultEngine == app.packageName) }
     }
 
@@ -661,6 +670,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     fun clearStatusMessage() = _state.update { it.copy(statusMessage = null) }
 
     override fun onCleared() {
+        prefs.removeListener(prefsListener)
         pendingTtsAction = null
         tts.shutdown()
         google.shutdown()

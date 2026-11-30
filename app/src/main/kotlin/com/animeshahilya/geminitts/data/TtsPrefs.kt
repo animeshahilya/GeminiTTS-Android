@@ -17,6 +17,13 @@ class TtsPrefs(context: Context) {
         dp.getSharedPreferences(NAME, Context.MODE_PRIVATE)
     }
 
+    /** Tiles and the service write the same file; observe changes made outside this process view. */
+    fun addListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+
+    fun removeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+
     /** The chosen voice ("star02"), used in every language; null means each language's first voice. */
     var voiceId: String?
         // Older versions stored a full name ("en-us-x-star02"); voiceId() reduces either form.

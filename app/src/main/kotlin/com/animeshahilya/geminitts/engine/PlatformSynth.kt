@@ -14,8 +14,10 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -47,10 +49,17 @@ class PlatformSynth(context: Context) {
     private val lock = Any()
     private val queues = ConcurrentHashMap<String, LinkedBlockingQueue<Event>>()
     private val ids = AtomicLong()
+    // Daemon workers keep a hung engine call off the caller's binder thread. Hung calls stay on
+    // their own daemon thread, so later requests are never queued behind them.
+    private val remoteExecutor = Executors.newCachedThreadPool { runnable ->
+        Thread(runnable, "GeminiTTS-remote").apply { isDaemon = true }
+    }
 
     @Volatile private var tts: TextToSpeech? = null
-    @Volatile private var ready = CountDownLatch(1)
-    @Volatile private var connected = false
+    private class Connection(val latch: CountDownLatch) {
+        @Volatile var connected: Boolean = false
+    }
+    @Volatile private var connection = Connection(CountDownLatch(1))
 
     /**
      * The engine's version code, read on every (re)connection. Updating Google's engine breaks the connection,
@@ -67,29 +76,51 @@ class PlatformSynth(context: Context) {
     private data class InstalledVoices(val voices: Map<String, Voice>, val atMs: Long)
     @Volatile private var installedSnapshot = InstalledVoices(emptyMap(), 0L)
 
+    /** Runs a remote-engine call with a hard timeout; null means timed out or failed. */
+    private fun <T> remote(timeoutMs: Long, block: () -> T): T? {
+        val future = remoteExecutor.submit(block)
+        return try {
+            future.get(timeoutMs, TimeUnit.MILLISECONDS)
+        } catch (e: TimeoutException) {
+            future.cancel(true)
+            Log.w(TAG, "Engine call timed out after ${timeoutMs} ms")
+            null
+        } catch (e: Exception) {
+            Log.w(TAG, "Engine call failed: ${e.localizedMessage}")
+            null
+        }
+    }
+
     private fun connect() {
-        tts?.shutdown()
+        remote(BIND_TIMEOUT_MS) { tts?.shutdown() }
+        tts = null
         currentVoice = null
         currentLanguage = null
-        connected = false
-        val latch = CountDownLatch(1)
-        ready = latch
+        val current = Connection(CountDownLatch(1))
+        connection = current
         val pkg = enginePackage
         engineVersion = pkg?.let { p ->
             runCatching { PackageInfoCompat.getLongVersionCode(appContext.packageManager.getPackageInfo(p, 0)) }.getOrNull()
         } ?: 0L
         if (pkg == null) {
-            latch.countDown()
+            current.latch.countDown()
             tts = null
             return
         }
-        tts = TextToSpeech(appContext, { status ->
-            connected = status == TextToSpeech.SUCCESS
-            latch.countDown()
-        }, pkg).apply { setOnUtteranceProgressListener(listener) }
+        val created = remote(BIND_TIMEOUT_MS) {
+            TextToSpeech(appContext, { status ->
+                current.connected = status == TextToSpeech.SUCCESS
+                current.latch.countDown()
+            }, pkg).apply { setOnUtteranceProgressListener(listener) }
+        }
+        if (created == null) current.latch.countDown() // unblock awaitReady with connected == false
+        tts = created
     }
 
-    private fun awaitReady(): Boolean = ready.await(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS) && connected
+    private fun awaitReady(): Boolean {
+        val current = connection
+        return current.latch.await(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS) && current.connected
+    }
 
     private fun post(id: String?, event: Event) {
         id?.let { queues[it]?.offer(event) }
@@ -123,7 +154,7 @@ class PlatformSynth(context: Context) {
         val now = SystemClock.elapsedRealtime()
         if (snapshot.atMs != 0L && now - snapshot.atMs < MISS_RECHECK_MS) return null
         if (!awaitReady()) return null
-        val voices = runCatching { tts?.voices }.getOrNull() ?: return null
+        val voices = remote(BIND_TIMEOUT_MS) { tts?.voices } ?: return null
         if (voices.isEmpty()) return null
         // Publish map and timestamp as one immutable snapshot so readers never see a fresh map
         // paired with a stale "recent miss" timestamp.
@@ -176,7 +207,9 @@ class PlatformSynth(context: Context) {
     /** Returns true when the GenAI voice was warmed up, false for the standard voice or a failure. */
     fun warmUp(voiceName: String?, language: Locale): Boolean {
         val voice = installedVoice(voiceName)
-        val result = synthesize("OK", voice, language, { false }) {}
+        // A slow warm-up must not hold [lock] away from real utterances for the full stall budget.
+        val deadline = SystemClock.elapsedRealtime() + WARMUP_TIMEOUT_MS
+        val result = synthesize("OK", voice, language, { SystemClock.elapsedRealtime() > deadline }) {}
         Log.d(TAG, "Warmed up ${voice?.name ?: "default voice"}: $result")
         return voice != null && result == Result.DONE
     }
@@ -189,11 +222,11 @@ class PlatformSynth(context: Context) {
         language: Locale
     ): Pair<String, LinkedBlockingQueue<Event>>? {
         if (voice != null && voice != currentVoice) {
-            if (engine.setVoice(voice) != TextToSpeech.SUCCESS) return null
+            if (remote(BIND_TIMEOUT_MS) { engine.setVoice(voice) } != TextToSpeech.SUCCESS) return null
             currentVoice = voice
             currentLanguage = null
         } else if (voice == null && language != currentLanguage) {
-            if (engine.setLanguage(language) != TextToSpeech.SUCCESS) return null
+            if (remote(BIND_TIMEOUT_MS) { engine.setLanguage(language) } != TextToSpeech.SUCCESS) return null
             currentVoice = null
             currentLanguage = language
         }
@@ -204,11 +237,13 @@ class PlatformSynth(context: Context) {
         val id = "u" + ids.incrementAndGet()
         val queue = LinkedBlockingQueue<Event>()
         queues[id] = queue
-        var result = engine.synthesizeToFile(text, params, sink, id)
+        var result = remote(BIND_TIMEOUT_MS) { engine.synthesizeToFile(text, params, sink, id) }
+            ?: TextToSpeech.ERROR
         if (result != TextToSpeech.SUCCESS && sink.path == "/dev/null") {
             val dpCache = appContext.createDeviceProtectedStorageContext().cacheDir
             sink = File(dpCache, "synth-sink.wav")
-            result = engine.synthesizeToFile(text, params, sink, id)
+            result = remote(BIND_TIMEOUT_MS) { engine.synthesizeToFile(text, params, sink, id) }
+                ?: TextToSpeech.ERROR
         }
         if (result != TextToSpeech.SUCCESS) {
             queues.remove(id)
@@ -232,7 +267,7 @@ class PlatformSynth(context: Context) {
                     idleMs += POLL_MS
                     if (idleMs >= STALL_TIMEOUT_MS) {
                         Log.w(TAG, "Engine stalled, giving up on utterance")
-                        tts?.stop()
+                        remote(BIND_TIMEOUT_MS) { tts?.stop() }
                         return Result.FAILED
                     }
                     continue
@@ -250,11 +285,11 @@ class PlatformSynth(context: Context) {
     }
 
     fun stop() {
-        runCatching { tts?.stop() }
+        remote(BIND_TIMEOUT_MS) { tts?.stop() }
     }
 
     fun shutdown() {
-        runCatching { tts?.shutdown() }
+        remote(BIND_TIMEOUT_MS) { tts?.shutdown() }
         tts = null
         if (sink.path != "/dev/null") runCatching { sink.delete() }
     }
@@ -264,6 +299,8 @@ class PlatformSynth(context: Context) {
         const val GOOGLE_TTS = "com.google.android.tts"
         private const val DISABLE_VOICE_FALLBACK = "com.google.android.tts:DisableVoiceSelectionFallback"
         private const val CONNECT_TIMEOUT_MS = 3_000L
+        private const val BIND_TIMEOUT_MS = 5_000L
+        private const val WARMUP_TIMEOUT_MS = 2_000L
         private const val POLL_MS = 20L
         private const val STALL_TIMEOUT_MS = 15_000L
         private const val MISS_RECHECK_MS = 30_000L
