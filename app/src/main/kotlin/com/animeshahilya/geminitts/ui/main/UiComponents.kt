@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.animeshahilya.geminitts.R
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -106,7 +108,7 @@ fun PreferenceRow(title: String, summary: String, onClick: () -> Unit) {
                 Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.width(12.dp))
-            Text("Open", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.open), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
         HorizontalDivider()
     }
@@ -344,6 +346,9 @@ private fun StepSliderRow(
     onSlide: (Float) -> Unit,
     onReset: (() -> Unit)?
 ) {
+    val resetDescription = stringResource(R.string.slider_reset_description, label)
+    val decreaseDescription = stringResource(R.string.slider_decrease_description, label)
+    val increaseDescription = stringResource(R.string.slider_increase_description, label)
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("$label: $shown", modifier = Modifier.weight(1f))
@@ -351,8 +356,8 @@ private fun StepSliderRow(
                 TextButton(
                     onClick = onReset,
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                        .semantics { contentDescription = "Reset $label to default" }
-                ) { Text("Reset") }
+                        .semantics { contentDescription = resetDescription }
+                ) { Text(stringResource(R.string.slider_reset)) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -360,7 +365,7 @@ private fun StepSliderRow(
                 onClick = onDecrease,
                 enabled = canDecrease,
                 modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .semantics { contentDescription = "Decrease $label" }
+                    .semantics { contentDescription = decreaseDescription }
             ) { Text("−") }
             Slider(
                 value = value,
@@ -376,7 +381,7 @@ private fun StepSliderRow(
                 onClick = onIncrease,
                 enabled = canIncrease,
                 modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .semantics { contentDescription = "Increase $label" }
+                    .semantics { contentDescription = increaseDescription }
             ) { Text("+") }
         }
     }

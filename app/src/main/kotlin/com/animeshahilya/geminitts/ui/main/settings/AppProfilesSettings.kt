@@ -1,0 +1,100 @@
+package com.animeshahilya.geminitts.ui.main.settings
+
+import com.animeshahilya.geminitts.ui.main.formatOverrideFactors
+import com.animeshahilya.geminitts.ui.main.AppEntry
+import com.animeshahilya.geminitts.ui.main.MainScreenViewModel
+import com.animeshahilya.geminitts.ui.main.UiState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.animeshahilya.geminitts.R
+import com.animeshahilya.geminitts.data.AppProfile
+import com.animeshahilya.geminitts.data.ReadingStyle
+import com.animeshahilya.geminitts.data.TextPreset
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
+@Composable
+internal fun AppProfilesSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
+    var editingApp by remember { mutableStateOf<AppEntry?>(null) }
+    var showAppPicker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (state.knownApps.isEmpty()) viewModel.refreshApps()
+    }
+
+    Text(
+        "Give TalkBack, book readers or other apps their own speed, pitch, volume, voice, style or text preset.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    Button(
+        onClick = { viewModel.refreshApps(); showAppPicker = true },
+        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+    ) { Text("Add or pick app") }
+
+    val configuredEntries = state.appProfiles.keys.map { pkg ->
+        state.knownApps.firstOrNull { it.packageName == pkg } ?: AppEntry(pkg, pkg, false)
+    }
+    if (configuredEntries.isEmpty()) {
+        Text("No per-app overrides yet.", style = MaterialTheme.typography.bodySmall)
+    }
+    configuredEntries.forEach { app ->
+        val profile = state.appProfiles[app.packageName]
+        val parts = if (profile != null) {
+            (listOfNotNull(
+                profile.voiceId,
+                profile.styleId?.let { s -> ReadingStyle.resolve(s, state.customStyle).name }
+            ) + formatOverrideFactors(profile.speed, profile.pitch, profile.volume) + listOfNotNull(
+                profile.textPreset.takeIf { it != TextPreset.INHERIT }?.label
+            )).joinToString(", ")
+        } else ""
+        Row(
+            Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(app.label + if (app.isScreenReader) " (Screen reader)" else "")
+                Text(parts.ifEmpty { "Default settings" }, style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = { editingApp = app }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Edit") }
+            TextButton(
+                onClick = { viewModel.setAppProfile(AppProfile(app.packageName)) },
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) { Text("Remove") }
+        }
+        HorizontalDivider()
+    }
+
+    if (showAppPicker) {
+        AppPickerDialog(
+            apps = state.knownApps,
+            onPick = { showAppPicker = false; editingApp = it },
+            onDismiss = { showAppPicker = false }
+        )
+    }
+
+    editingApp?.let { app ->
+        AppProfileDialog(
+            app = app,
+            initial = state.appProfiles[app.packageName] ?: AppProfile(app.packageName),
+            voices = state.voices,
+            customStyle = state.customStyle,
+            onSave = { viewModel.setAppProfile(it); editingApp = null },
+            onDismiss = { editingApp = null }
+        )
+    }
+}

@@ -41,6 +41,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.animeshahilya.geminitts.R
+import com.animeshahilya.geminitts.ui.main.home.DictionaryTab
+import com.animeshahilya.geminitts.ui.main.home.LanguagesTab
+import com.animeshahilya.geminitts.ui.main.home.VoiceTab
+import com.animeshahilya.geminitts.ui.main.settings.SettingsPage
+import com.animeshahilya.geminitts.ui.main.settings.SettingsScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,7 +53,11 @@ fun MainScreen(viewModel: MainScreenViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
-    val tabs = listOf("Voice", "Languages", "Dictionary")
+    val tabs = listOf(
+        stringResource(R.string.tab_voice),
+        stringResource(R.string.tab_languages),
+        stringResource(R.string.tab_dictionary)
+    )
     val snackbarHostState = remember { SnackbarHostState() }
 
     val navigateBack = { settingsPage = if (settingsPage == SettingsPage.HUB) null else SettingsPage.HUB }
@@ -90,17 +99,17 @@ fun MainScreen(viewModel: MainScreenViewModel = viewModel()) {
                         TextButton(
                             onClick = { settingsPage = SettingsPage.HUB },
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                        ) { Text("Settings") }
+                        ) { Text(stringResource(R.string.settings)) }
                     }
                 )
             } else {
                 TopAppBar(
-                    title = { Text(activeSettings.title) },
+                    title = { Text(stringResource(activeSettings.titleRes)) },
                     navigationIcon = {
                         TextButton(
                             onClick = navigateBack,
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                        ) { Text("Back") }
+                        ) { Text(stringResource(R.string.back)) }
                     }
                 )
             }
@@ -116,11 +125,12 @@ fun MainScreen(viewModel: MainScreenViewModel = viewModel()) {
         ) {
             val activeSettings = settingsPage
             if (activeSettings != null) {
+                val settingsPaneTitle = stringResource(activeSettings.titleRes)
                 key(activeSettings) {
                     Column(
                         Modifier
                             .fillMaxSize()
-                            .semantics { paneTitle = activeSettings.title }
+                            .semantics { paneTitle = settingsPaneTitle }
                             .verticalScroll(rememberScrollState())
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)

@@ -1,0 +1,155 @@
+package com.animeshahilya.geminitts.ui.main.home
+
+import com.animeshahilya.geminitts.ui.main.AppAlertDialog
+import com.animeshahilya.geminitts.ui.main.DropdownSelector
+import com.animeshahilya.geminitts.ui.main.OverrideSliders
+import com.animeshahilya.geminitts.ui.main.SectionTitle
+import com.animeshahilya.geminitts.ui.main.SwitchRow
+import com.animeshahilya.geminitts.ui.main.describeVoice
+import com.animeshahilya.geminitts.ui.main.formatOverrideFactors
+import com.animeshahilya.geminitts.ui.main.MainScreenViewModel
+import com.animeshahilya.geminitts.ui.main.ModelStatus
+import com.animeshahilya.geminitts.ui.main.UiState
+import com.animeshahilya.geminitts.ui.main.VoiceChoice
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.animeshahilya.geminitts.data.LanguageOverride
+import com.animeshahilya.geminitts.data.label
+import java.util.Locale
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
+@Composable
+fun LanguagesTab(state: UiState, viewModel: MainScreenViewModel) {
+    var editingLocale by remember { mutableStateOf<Locale?>(null) }
+
+    SectionTitle("Languages")
+    Text(
+        "Download languages for offline pronunciation, or tune voice, speed, pitch and volume per language.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    SwitchRow(
+        "Download languages automatically",
+        "The first time an app reads a language, its voice downloads in the background.",
+        state.autoDownload,
+        viewModel::setAutoDownload
+    )
+    if (state.loading) Text("Looking for languages…")
+
+    state.languages.forEach { row ->
+        val name = row.locale.label()
+        val tag = row.locale.toLanguageTag()
+        val ov = state.languageOverrides[tag]
+        val status = when (val s = row.status) {
+            ModelStatus.Checking -> "checking"
+            ModelStatus.Ready -> "ready"
+            ModelStatus.NeedsDownload -> "not downloaded"
+            is ModelStatus.Downloading -> if (s.bytes > 0) "downloading, ${s.bytes / (1024 * 1024)} MB" else "downloading"
+            is ModelStatus.Unavailable -> s.reason
+        }
+        val overrideSummary = ov?.let {
+            val parts = listOfNotNull(it.voiceId) +
+                formatOverrideFactors(it.speed, it.pitch, it.volume) +
+                listOfNotNull(if (!it.enabled) "hidden" else null)
+            if (parts.isEmpty()) null else " (${parts.joinToString(", ")})"
+        }.orEmpty()
+        Row(
+            Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("$name: $status$overrideSummary", modifier = Modifier.weight(1f))
+            if (row.status == ModelStatus.NeedsDownload) {
+                TextButton(
+                    onClick = { viewModel.download(row.locale) },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        .semantics { contentDescription = "Download $name" }
+                ) { Text("Download") }
+            }
+            TextButton(
+                onClick = { editingLocale = row.locale },
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                    .semantics { contentDescription = "Customize $name" }
+            ) { Text("Tune") }
+        }
+    }
+
+    editingLocale?.let { locale ->
+        LanguageOverrideDialog(
+            locale = locale,
+            initial = state.languageOverrides[locale.toLanguageTag()] ?: LanguageOverride(locale.toLanguageTag()),
+            voices = viewModel.voicesInLocale(locale),
+            onSave = { viewModel.setLanguageOverride(it); editingLocale = null },
+            onDismiss = { editingLocale = null }
+        )
+    }
+}
+@Composable
+internal fun LanguageOverrideDialog(
+    locale: Locale,
+    initial: LanguageOverride,
+    voices: List<VoiceChoice>,
+    onSave: (LanguageOverride) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var voiceId by remember { mutableStateOf(initial.voiceId) }
+    var speed by remember { mutableFloatStateOf(initial.speed) }
+    var pitch by remember { mutableFloatStateOf(initial.pitch) }
+    var volume by remember { mutableFloatStateOf(initial.volume) }
+    var enabled by remember { mutableStateOf(initial.enabled) }
+
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = locale.label(),
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DropdownSelector(
+                    label = "Voice: ${voiceId ?: "Global default"}",
+                    options = listOf<VoiceChoice?>(null) + voices,
+                    itemLabel = { it?.let { v -> describeVoice(v.id, v.gender) } ?: "Global default" },
+                    onSelect = { voiceId = it?.id }
+                )
+                OverrideSliders(
+                    prefix = "Language",
+                    speed = speed,
+                    pitch = pitch,
+                    volume = volume,
+                    onSpeedChange = { speed = it },
+                    onPitchChange = { pitch = it },
+                    onVolumeChange = { volume = it }
+                )
+                SwitchRow("Show in system language list", "Keep this language visible to Android TTS settings.", enabled) { enabled = it }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(LanguageOverride(locale.toLanguageTag(), voiceId, speed, pitch, volume, enabled)) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            Row {
+                if (!initial.isDefault) {
+                    TextButton(onClick = { onSave(LanguageOverride(locale.toLanguageTag())) }) { Text("Reset") }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        }
+    )
+}

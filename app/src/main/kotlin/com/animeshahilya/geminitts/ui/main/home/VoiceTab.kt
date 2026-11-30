@@ -1,0 +1,225 @@
+package com.animeshahilya.geminitts.ui.main.home
+
+import com.animeshahilya.geminitts.ui.main.DropdownSelector
+import com.animeshahilya.geminitts.ui.main.FactorSlider
+import com.animeshahilya.geminitts.ui.main.PauseSlider
+import com.animeshahilya.geminitts.ui.main.RadioOptionGroup
+import com.animeshahilya.geminitts.ui.main.SectionTitle
+import com.animeshahilya.geminitts.ui.main.describeVoice
+import com.animeshahilya.geminitts.ui.main.openTtsSettings
+import com.animeshahilya.geminitts.ui.main.MainScreenViewModel
+import com.animeshahilya.geminitts.ui.main.UiState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import com.animeshahilya.geminitts.data.ReadingStyle
+import com.animeshahilya.geminitts.data.label
+import java.util.Locale
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
+@Composable
+fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    var tryExpanded by rememberSaveable { mutableStateOf(false) }
+
+    if (!state.isDefaultEngine) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Gemini TTS isn't your preferred speech engine yet. Choose it in text-to-speech settings so TalkBack and other apps use it.")
+                Button(onClick = { openTtsSettings(context) }) { Text("Open text-to-speech settings") }
+            }
+        }
+    }
+
+    if (state.presets.isNotEmpty()) {
+        SectionTitle("Presets")
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            state.presets.forEach { preset ->
+                FilterChip(
+                    selected = preset.name == state.activePresetName,
+                    onClick = { viewModel.applyPreset(preset) },
+                    label = { Text(preset.name) },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                )
+            }
+        }
+    }
+
+    SectionTitle("Voice")
+    if (state.loading) Text("Looking for voices…")
+    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    if (state.voices.isNotEmpty()) {
+        Text("Default voice across every language unless overridden.", style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.selectableGroup()) {
+            state.voices.forEach { voice ->
+                val desc = describeVoice(voice.id, voice.gender)
+                val isPreviewing = state.previewingVoiceId == voice.id
+                Row(
+                    Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .selectable(
+                                selected = voice.id == state.selectedVoice,
+                                onClick = { viewModel.selectVoice(voice.id) },
+                                role = Role.RadioButton
+                            )
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = voice.id == state.selectedVoice, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(desc)
+                    }
+                    TextButton(
+                        onClick = { viewModel.previewVoice(voice.id) },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                            .semantics {
+                                contentDescription = if (isPreviewing) "Stop preview of ${voice.id}" else "Preview ${voice.id}"
+                            }
+                    ) {
+                        Text(if (isPreviewing) "Stop" else "Preview")
+                    }
+                }
+            }
+        }
+    }
+
+    SectionTitle("Reading style")
+    Text("Applies across apps, voices and languages unless overridden.", style = MaterialTheme.typography.bodySmall)
+    RadioOptionGroup(
+        options = ReadingStyle.all(state.customStyle),
+        isSelected = { it.id == state.styleId },
+        onSelect = { viewModel.setStyle(it.id) },
+        label = { it.name },
+        summary = { it.description }
+    )
+    if (state.styleId == ReadingStyle.CUSTOM) {
+        val c = state.customStyle
+        FactorSlider("Style speed", c.speed, 0.5f..3f, step = 0.05f, defaultValue = 1f) {
+            viewModel.setCustomStyle(c.copy(speed = it))
+        }
+        FactorSlider("Style pitch", c.pitch, 0.5f..2f, step = 0.05f, defaultValue = 1f) {
+            viewModel.setCustomStyle(c.copy(pitch = it))
+        }
+        PauseSlider("Pause after sentences", c.sentencePauseMs, 1500) {
+            viewModel.setCustomStyle(c.copy(sentencePauseMs = it))
+        }
+        PauseSlider("Pause after paragraphs", c.paragraphPauseMs, 3000) {
+            viewModel.setCustomStyle(c.copy(paragraphPauseMs = it))
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 52.dp)
+                    .clickable { tryExpanded = !tryExpanded }
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        stateDescription = if (tryExpanded) "Expanded" else "Collapsed"
+                        contentDescription = "Try current setup, test speech in ${state.testLocale.label()}"
+                    }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Try current setup", style = MaterialTheme.typography.titleSmall)
+                    Text("Test voice, speed, clarity and rules in ${state.testLocale.label()}", style = MaterialTheme.typography.bodySmall)
+                }
+                Text(if (tryExpanded) "Hide" else "Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            if (tryExpanded) {
+                Column(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    var text by rememberSaveable { mutableStateOf("Home screen, page 1 of 3. Double-tap to activate Chrome.") }
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        label = { Text("Text to speak") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (state.languages.isNotEmpty()) {
+                        DropdownSelector(
+                            label = "Language: ${state.testLocale.label()}",
+                            options = state.languages,
+                            itemLabel = { it.locale.label() },
+                            onSelect = { viewModel.setTestLocale(it.locale) }
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(
+                            onClick = { viewModel.speak(text) },
+                            enabled = text.isNotBlank(),
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        ) { Text("Speak") }
+                        OutlinedButton(
+                            onClick = viewModel::stop,
+                            enabled = state.speaking,
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        ) { Text("Stop") }
+                    }
+                    val timing = listOfNotNull(
+                        state.firstAudioMs?.let { "First sound after $it ms" },
+                        state.totalMs?.let { "finished in ${"%.1f".format(Locale.ROOT, it / 1000f)} s" }
+                    ).joinToString(", ")
+                    if (timing.isNotEmpty()) {
+                        Text(timing, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                }
+            }
+        }
+    }
+
+    TextButton(onClick = onOpenSettings, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+        Text("Speed, volume, clarity, per-app profiles & tools in Settings")
+    }
+}

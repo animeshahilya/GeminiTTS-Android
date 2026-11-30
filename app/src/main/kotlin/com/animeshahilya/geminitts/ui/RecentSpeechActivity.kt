@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.RecentSpeech
 import com.animeshahilya.geminitts.data.TtsPrefs
 import com.animeshahilya.geminitts.data.withTtsAttribution
@@ -137,12 +139,12 @@ class RecentSpeechActivity : ComponentActivity() {
         if (selected == null) {
             AlertDialog(
                 onDismissRequest = { stopSpeech(); finish() },
-                title = { Text("Recent speech", modifier = Modifier.semantics { heading() }) },
+                title = { Text(stringResource(R.string.recent_speech_title), modifier = Modifier.semantics { heading() }) },
                 text = {
                     when {
-                        isLocked -> Text("Unlock your phone to inspect recent speech.")
-                        !prefs.recentSpeechEnabled -> Text("Turn on Recent speech in Settings or add its Quick Settings tile to capture recent utterances in memory.")
-                        items.isEmpty() -> Text("Nothing captured in the last 5 minutes yet.")
+                        isLocked -> Text(stringResource(R.string.recent_speech_locked))
+                        !prefs.recentSpeechEnabled -> Text(stringResource(R.string.recent_speech_disabled))
+                        items.isEmpty() -> Text(stringResource(R.string.recent_speech_empty))
                         else -> LazyColumn(
                             Modifier.heightIn(max = 360.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -164,41 +166,42 @@ class RecentSpeechActivity : ComponentActivity() {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { stopSpeech(); finish() }) { Text("Close") }
+                    TextButton(onClick = { stopSpeech(); finish() }) { Text(stringResource(R.string.close)) }
                 },
                 dismissButton = if (items.isNotEmpty()) {
-                    { TextButton(onClick = { stopSpeech(); RecentSpeech.clear(); finish() }) { Text("Clear") } }
+                    { TextButton(onClick = { stopSpeech(); RecentSpeech.clear(); finish() }) { Text(stringResource(R.string.clear)) } }
                 } else null
             )
         } else {
             val item = selected!!
+            val spellTruncatedNotice = stringResource(R.string.recent_speech_spell_truncated, MAX_SPELL_CHARS)
             AlertDialog(
                 onDismissRequest = { stopSpeech(); selected = null; spellNotice = null },
                 title = { Text(shorten(item.text), modifier = Modifier.semantics { heading() }) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { runWhenReady { speak(item.text, 1f) } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Say again")
+                            Text(stringResource(R.string.recent_speech_say_again))
                         }
                         OutlinedButton(onClick = { runWhenReady { speak(item.text, 0.6f) } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Say slowly")
+                            Text(stringResource(R.string.recent_speech_say_slowly))
                         }
                         OutlinedButton(
                             onClick = {
                                 val truncated = spellWhenReady(item.text, prefs)
-                                spellNotice = if (truncated) "Spelling first $MAX_SPELL_CHARS characters." else null
+                                spellNotice = if (truncated) spellTruncatedNotice else null
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Spell character by character")
+                            Text(stringResource(R.string.recent_speech_spell))
                         }
                         if (isSpeaking) {
                             OutlinedButton(onClick = ::stopSpeech, modifier = Modifier.fillMaxWidth()) {
-                                Text("Stop speaking")
+                                Text(stringResource(R.string.recent_speech_stop))
                             }
                         }
                         OutlinedButton(onClick = { copyText(item.text) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Copy text")
+                            Text(stringResource(R.string.recent_speech_copy))
                         }
                         spellNotice?.let { note ->
                             Text(
@@ -211,9 +214,9 @@ class RecentSpeechActivity : ComponentActivity() {
                 },
                 confirmButton = {
                     Row {
-                        TextButton(onClick = { stopSpeech(); selected = null; spellNotice = null }) { Text("Back") }
+                        TextButton(onClick = { stopSpeech(); selected = null; spellNotice = null }) { Text(stringResource(R.string.back)) }
                         Spacer(Modifier.padding(4.dp))
-                        TextButton(onClick = { stopSpeech(); finish() }) { Text("Close") }
+                        TextButton(onClick = { stopSpeech(); finish() }) { Text(stringResource(R.string.close)) }
                     }
                 }
             )
@@ -278,12 +281,12 @@ class RecentSpeechActivity : ComponentActivity() {
 
     private fun copyText(text: String) {
         val clipboard = getSystemService(ClipboardManager::class.java) ?: return
-        val clip = ClipData.newPlainText("Recent speech", text)
+        val clip = ClipData.newPlainText(getString(R.string.recent_speech_title), text)
         val extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
         clip.description.extras = extras
         clipboard.setPrimaryClip(clip)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Toast.makeText(this, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.recent_speech_copied), Toast.LENGTH_SHORT).show()
         }
     }
 

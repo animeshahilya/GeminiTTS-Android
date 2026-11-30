@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+*   **Interface**: Split the crowded home and settings screens into one file per tab and settings section. Navigation titles and shared slider descriptions now live in string resources, and the expandable test panel is announced as a button to TalkBack.
+
 ## 1.1
 
 *   **Clearer sound**: Optional clarity boost for phone speakers and noisy places, an even-loudness option, and volume up to 200% without crackling. Short silences before speech are trimmed, so it starts sooner.

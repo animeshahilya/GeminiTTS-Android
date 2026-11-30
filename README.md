@@ -75,7 +75,9 @@ app/src/main/kotlin/com/animeshahilya/geminitts/
 │   └── AudioCache.kt, RecentSpeech.kt, TtsModels.kt, TtsPrefs.kt, BackupRestore.kt, JsonCodec.kt
 └── ui/                                          # Material 3 Compose UI & Recent Speech dialog
     ├── RecentSpeechActivity.kt, theme/Theme.kt
-    └── main/ (MainScreen, MainScreenViewModel, HomeTabs, SettingsScreen, UiComponents)
+    ├── main/ (MainScreen, MainScreenViewModel, UiComponents)
+    ├── main/home/ (VoiceTab, LanguagesTab, DictionaryTab, DictionaryDialogs)
+    └── main/settings/ (SettingsNavigation, SettingsHub, per-section pages, SettingsDialogs)
 ```
 
 ## Privacy & Permissions
