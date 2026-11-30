@@ -65,6 +65,8 @@ data class UiState(
     val error: String? = null,
     val ttsInitFailed: Boolean = false,
     val statusMessage: String? = null,
+    /** Monotonic id: lets the UI re-show identical messages and ignore stale dismissals. */
+    val statusMessageId: Long = 0L,
     val voices: List<VoiceChoice> = emptyList(),
     val selectedVoice: String? = null,
     val previewingVoiceId: String? = null,
@@ -114,6 +116,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var startedAt = 0L
+    private var statusSeq = 0L
     private var firstAudioSeen = false
     private var utteranceSeq = 0L
     private var statusJob: Job? = null
@@ -423,10 +426,18 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    /** Publishes a fresh id even when the text is unchanged, so every occurrence is shown. */
+    private fun setStatusMessage(text: String) {
+        val id = ++statusSeq
+        _state.update { it.copy(statusMessage = text, statusMessageId = id) }
+    }
+
     fun savePreset(name: String) {
         val saved = prefs.savePreset(name) ?: return
+        val id = ++statusSeq
+        val message = "Saved preset '${saved.name}'."
         _state.update {
-            it.copy(presets = prefs.presets, activePresetName = saved.name, statusMessage = "Saved preset '${saved.name}'.")
+            it.copy(presets = prefs.presets, activePresetName = saved.name, statusMessage = message, statusMessageId = id)
         }
     }
 
@@ -440,6 +451,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     /** Null means "keep the current message"; resolving it inside update avoids a snackbar race. */
     private fun syncPrefsToState(message: String? = null) {
+        val messageId = if (message != null) ++statusSeq else null
         _state.update { current ->
             val resolvedVoice = prefs.voiceId?.takeIf { id ->
                 current.voices.isEmpty() || current.voices.any { it.id == id }
@@ -459,7 +471,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                 totalMs = current.totalMs,
                 cachedPhrases = current.cachedPhrases,
                 cachedBytes = current.cachedBytes,
-                statusMessage = message ?: current.statusMessage
+                statusMessage = message ?: current.statusMessage,
+                statusMessageId = messageId ?: current.statusMessageId
             )
         }
     }
@@ -471,12 +484,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     fun armSleepTimer(minutes: Int) {
         val at = if (minutes <= 0) { prefs.clearSleepTimer(); 0L } else prefs.armSleepTimer(minutes)
-        _state.update {
-            it.copy(
-                sleepStopAtMs = at,
-                statusMessage = if (at == 0L) "Sleep timer turned off." else "Reading apps will pause in $minutes minutes."
-            )
-        }
+        val id = ++statusSeq
+        val message = if (at == 0L) "Sleep timer turned off." else "Reading apps will pause in $minutes minutes."
+        _state.update { it.copy(sleepStopAtMs = at, statusMessage = message, statusMessageId = id) }
     }
 
     fun setRecentSpeechEnabled(enabled: Boolean) {
@@ -625,9 +635,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                 app.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(content) }
                     ?: error("Could not open file for writing.")
             }.onSuccess {
-                _state.update { it.copy(statusMessage = successMessage) }
+                setStatusMessage(successMessage)
             }.onFailure { e ->
-                _state.update { it.copy(statusMessage = "Export failed: ${e.localizedMessage}") }
+                setStatusMessage("Export failed: ${e.localizedMessage}")
             }
         }
     }
@@ -678,7 +688,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                 refreshApps()
                 withContext(Dispatchers.Main) { launchStatusCheck() }
             }.onFailure { e ->
-                _state.update { it.copy(statusMessage = "Import failed: ${e.localizedMessage}") }
+                setStatusMessage("Import failed: ${e.localizedMessage}")
             }
         }
     }
@@ -695,14 +705,20 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                 prefs.rules = merged
                 imported.size
             }.onSuccess { count ->
-                _state.update { it.copy(rules = prefs.rules, statusMessage = "Imported $count rules from .dic.") }
+                val id = ++statusSeq
+                _state.update {
+                    it.copy(rules = prefs.rules, statusMessage = "Imported $count rules from .dic.", statusMessageId = id)
+                }
             }.onFailure { e ->
-                _state.update { it.copy(statusMessage = "Import failed: ${e.localizedMessage}") }
+                setStatusMessage("Import failed: ${e.localizedMessage}")
             }
         }
     }
 
-    fun clearStatusMessage() = _state.update { it.copy(statusMessage = null) }
+    /** A snackbar that finishes late must not erase a newer message. */
+    fun clearStatusMessage(id: Long) = _state.update {
+        if (it.statusMessageId == id) it.copy(statusMessage = null) else it
+    }
 
     override fun onCleared() {
         prefs.removeListener(prefsListener)

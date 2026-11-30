@@ -80,10 +80,11 @@ fun MainScreen(viewModel: MainScreenViewModel = viewModel()) {
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let(viewModel::importNvdaDicFromUri) }
 
-    LaunchedEffect(state.statusMessage) {
+    LaunchedEffect(state.statusMessageId) {
+        val id = state.statusMessageId
         val msg = state.statusMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
-        viewModel.clearStatusMessage()
+        viewModel.clearStatusMessage(id)
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshEngineCheck() }
