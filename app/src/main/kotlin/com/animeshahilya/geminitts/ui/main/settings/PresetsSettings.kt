@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -37,37 +38,43 @@ internal fun PresetsSettingsPage(state: UiState, viewModel: MainScreenViewModel)
     var showSavePreset by rememberSaveable { mutableStateOf(false) }
 
     Text(
-        "Save your active voice, style, speed, pitch, volume, clarity and text rules to switch in one tap or via the Voice preset Quick Settings tile.",
+        stringResource(R.string.settings_presets_description),
         style = MaterialTheme.typography.bodySmall
     )
     Button(onClick = { showSavePreset = true }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-        Text("Save current setup as preset")
+        Text(stringResource(R.string.settings_presets_save_current))
     }
     if (state.presets.isEmpty()) {
-        Text("No presets saved yet.", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings_presets_none), style = MaterialTheme.typography.bodySmall)
     }
+    val defaultVoiceLabel = stringResource(R.string.settings_presets_default_voice)
     state.presets.forEach { preset ->
+        val applyDescription = stringResource(R.string.settings_presets_apply_description, preset.name)
+        val deleteDescription = stringResource(R.string.settings_presets_delete_description, preset.name)
+        val presetSummary = stringResource(
+            R.string.settings_presets_summary,
+            preset.voiceId ?: defaultVoiceLabel,
+            formatFactor(preset.baseSpeed),
+            preset.volumePercent
+        )
         Row(
             Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text(preset.name + if (preset.name == state.activePresetName) " (in use)" else "")
-                Text(
-                    "${preset.voiceId ?: "default"} • ${formatFactor(preset.baseSpeed)} • ${preset.volumePercent}%",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Text(preset.name + if (preset.name == state.activePresetName) stringResource(R.string.settings_presets_in_use_suffix) else "")
+                Text(presetSummary, style = MaterialTheme.typography.bodySmall)
             }
             TextButton(
                 onClick = { viewModel.applyPreset(preset) },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    .semantics { contentDescription = "Apply preset ${preset.name}" }
-            ) { Text("Apply") }
+                    .semantics { contentDescription = applyDescription }
+            ) { Text(stringResource(R.string.settings_presets_apply)) }
             TextButton(
                 onClick = { viewModel.deletePreset(preset.name) },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    .semantics { contentDescription = "Delete preset ${preset.name}" }
-            ) { Text("Delete") }
+                    .semantics { contentDescription = deleteDescription }
+            ) { Text(stringResource(R.string.settings_presets_delete)) }
         }
         HorizontalDivider()
     }
@@ -77,12 +84,12 @@ internal fun PresetsSettingsPage(state: UiState, viewModel: MainScreenViewModel)
         val keyboardController = LocalSoftwareKeyboardController.current
         AppAlertDialog(
             onDismissRequest = { showSavePreset = false },
-            title = "Save preset",
+            title = stringResource(R.string.settings_presets_save_dialog_title),
             text = {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Preset name (e.g. Fast Navigation)") },
+                    label = { Text(stringResource(R.string.settings_presets_name_label)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
@@ -100,9 +107,9 @@ internal fun PresetsSettingsPage(state: UiState, viewModel: MainScreenViewModel)
                 Button(
                     onClick = { viewModel.savePreset(name); showSavePreset = false },
                     enabled = name.isNotBlank()
-                ) { Text("Save") }
+                ) { Text(stringResource(R.string.settings_presets_save)) }
             },
-            dismissButton = { TextButton(onClick = { showSavePreset = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showSavePreset = false }) { Text(stringResource(R.string.settings_presets_cancel)) } }
         )
     }
 }

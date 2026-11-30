@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.animeshahilya.geminitts.R
@@ -53,13 +54,13 @@ internal fun AppPickerDialog(apps: List<AppEntry>, onPick: (AppEntry) -> Unit, o
     }
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = "Choose app",
+        title = stringResource(R.string.settings_dialog_choose_app),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Search apps") },
+                    label = { Text(stringResource(R.string.settings_dialog_search_apps)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {
@@ -73,7 +74,7 @@ internal fun AppPickerDialog(apps: List<AppEntry>, onPick: (AppEntry) -> Unit, o
                         Column(
                             Modifier.fillMaxWidth().clickable { onPick(entry) }.padding(vertical = 10.dp)
                         ) {
-                            Text(entry.label + if (entry.isScreenReader) " (Screen reader)" else "")
+                            Text(entry.label + if (entry.isScreenReader) stringResource(R.string.settings_screen_reader_suffix) else "")
                             Text(entry.packageName, style = MaterialTheme.typography.bodySmall)
                         }
                         HorizontalDivider()
@@ -81,7 +82,7 @@ internal fun AppPickerDialog(apps: List<AppEntry>, onPick: (AppEntry) -> Unit, o
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_dialog_close)) } }
     )
 }
 
@@ -100,6 +101,8 @@ internal fun AppProfileDialog(
     var pitch by rememberSaveable { mutableFloatStateOf(initial.pitch) }
     var volume by rememberSaveable { mutableFloatStateOf(initial.volume) }
     var textPreset by rememberSaveable { mutableStateOf(initial.textPreset) }
+    val globalDefault = stringResource(R.string.settings_global_default)
+    val globalStyle = stringResource(R.string.settings_global_style)
 
     AppAlertDialog(
         onDismissRequest = onDismiss,
@@ -107,29 +110,29 @@ internal fun AppProfileDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DropdownSelector(
-                    label = "Voice: ${voiceId ?: "Global default"}",
+                    label = stringResource(R.string.settings_dialog_voice_label, voiceId ?: globalDefault),
                     options = listOf<VoiceChoice?>(null) + voices,
-                    itemLabel = { it?.let { v -> describeVoice(v.id, v.gender) } ?: "Global default" },
+                    itemLabel = { it?.let { v -> describeVoice(v.id, v.gender) } ?: globalDefault },
                     onSelect = { voiceId = it?.id },
                     isSelected = { it?.id == voiceId }
                 )
-                val styleName = styleId?.let { id -> ReadingStyle.resolve(id, customStyle).name } ?: "Global style"
+                val styleName = styleId?.let { id -> ReadingStyle.resolve(id, customStyle).name } ?: globalStyle
                 DropdownSelector(
-                    label = "Style: $styleName",
+                    label = stringResource(R.string.settings_dialog_style_label, styleName),
                     options = listOf<ReadingStyle?>(null) + ReadingStyle.all(customStyle),
-                    itemLabel = { it?.name ?: "Global style" },
+                    itemLabel = { it?.name ?: globalStyle },
                     onSelect = { styleId = it?.id },
                     isSelected = { it?.id == styleId }
                 )
                 DropdownSelector(
-                    label = "Text rules: ${textPreset.label}",
+                    label = stringResource(R.string.settings_dialog_text_rules_label, textPreset.label),
                     options = TextPreset.entries,
                     itemLabel = { it.label },
                     onSelect = { textPreset = it },
                     isSelected = { it == textPreset }
                 )
                 OverrideSliders(
-                    prefix = "App",
+                    prefix = stringResource(R.string.settings_dialog_app_prefix),
                     speed = speed,
                     pitch = pitch,
                     volume = volume,
@@ -141,15 +144,15 @@ internal fun AppProfileDialog(
         },
         confirmButton = {
             Button(onClick = { onSave(AppProfile(app.packageName, voiceId, styleId, speed, pitch, volume, textPreset)) }) {
-                Text("Save")
+                Text(stringResource(R.string.settings_dialog_save))
             }
         },
         dismissButton = {
             Row {
                 if (!initial.isDefault) {
-                    TextButton(onClick = { onSave(AppProfile(app.packageName)) }) { Text("Clear") }
+                    TextButton(onClick = { onSave(AppProfile(app.packageName)) }) { Text(stringResource(R.string.settings_dialog_clear)) }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_dialog_cancel)) }
             }
         }
     )

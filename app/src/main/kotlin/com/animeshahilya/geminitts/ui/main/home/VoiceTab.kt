@@ -47,7 +47,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.ReadingStyle
 import com.animeshahilya.geminitts.data.label
 import java.util.Locale
@@ -62,14 +64,14 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
     if (!state.isDefaultEngine) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Gemini TTS isn't your preferred speech engine yet. Choose it in text-to-speech settings so TalkBack and other apps use it.")
-                Button(onClick = { openTtsSettings(context) }) { Text("Open text-to-speech settings") }
+                Text(stringResource(R.string.home_not_default_engine_message))
+                Button(onClick = { openTtsSettings(context) }) { Text(stringResource(R.string.home_open_tts_settings)) }
             }
         }
     }
 
     if (state.presets.isNotEmpty()) {
-        SectionTitle("Presets")
+        SectionTitle(stringResource(R.string.home_presets))
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -85,15 +87,30 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
         }
     }
 
-    SectionTitle("Voice")
-    if (state.loading) Text("Looking for voices…")
+    SectionTitle(stringResource(R.string.home_voice))
+    if (state.loading) Text(stringResource(R.string.home_looking_for_voices))
     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if (state.voices.isNotEmpty()) {
-        Text("Default voice across every language unless overridden.", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.home_default_voice_hint), style = MaterialTheme.typography.bodySmall)
         Column(Modifier.selectableGroup()) {
             state.voices.forEach { voice ->
                 val desc = describeVoice(voice.id, voice.gender)
                 val isPreviewing = state.previewingVoiceId == voice.id
+                val previewContentDescription = if (isPreviewing) {
+                    stringResource(R.string.home_stop_preview_of, voice.id)
+                } else {
+                    stringResource(R.string.home_preview_voice, voice.id)
+                }
+                val previewStateDescription = if (isPreviewing) {
+                    stringResource(R.string.home_speaking)
+                } else {
+                    stringResource(R.string.home_idle)
+                }
+                val previewButtonLabel = if (isPreviewing) {
+                    stringResource(R.string.home_stop)
+                } else {
+                    stringResource(R.string.home_preview)
+                }
                 Row(
                     Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -122,19 +139,19 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
                         onClick = { viewModel.previewVoice(voice.id) },
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                             .semantics {
-                                contentDescription = if (isPreviewing) "Stop preview of ${voice.id}" else "Preview ${voice.id}"
-                                stateDescription = if (isPreviewing) "Speaking" else "Idle"
+                                contentDescription = previewContentDescription
+                                stateDescription = previewStateDescription
                             }
                     ) {
-                        Text(if (isPreviewing) "Stop" else "Preview")
+                        Text(previewButtonLabel)
                     }
                 }
             }
         }
     }
 
-    SectionTitle("Reading style")
-    Text("Applies across apps, voices and languages unless overridden.", style = MaterialTheme.typography.bodySmall)
+    SectionTitle(stringResource(R.string.home_reading_style))
+    Text(stringResource(R.string.home_reading_style_hint), style = MaterialTheme.typography.bodySmall)
     RadioOptionGroup(
         options = ReadingStyle.all(state.customStyle),
         isSelected = { it.id == state.styleId },
@@ -144,20 +161,24 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
     )
     if (state.styleId == ReadingStyle.CUSTOM) {
         val c = state.customStyle
-        FactorSlider("Style speed", c.speed, 0.5f..3f, step = 0.05f, defaultValue = 1f) {
+        FactorSlider(stringResource(R.string.home_style_speed), c.speed, 0.5f..3f, step = 0.05f, defaultValue = 1f) {
             viewModel.setCustomStyle(c.copy(speed = it))
         }
-        FactorSlider("Style pitch", c.pitch, 0.5f..2f, step = 0.05f, defaultValue = 1f) {
+        FactorSlider(stringResource(R.string.home_style_pitch), c.pitch, 0.5f..2f, step = 0.05f, defaultValue = 1f) {
             viewModel.setCustomStyle(c.copy(pitch = it))
         }
-        PauseSlider("Pause after sentences", c.sentencePauseMs, 1500) {
+        PauseSlider(stringResource(R.string.home_pause_after_sentences), c.sentencePauseMs, 1500) {
             viewModel.setCustomStyle(c.copy(sentencePauseMs = it))
         }
-        PauseSlider("Pause after paragraphs", c.paragraphPauseMs, 3000) {
+        PauseSlider(stringResource(R.string.home_pause_after_paragraphs), c.paragraphPauseMs, 3000) {
             viewModel.setCustomStyle(c.copy(paragraphPauseMs = it))
         }
     }
 
+    val tryStateDescription = if (tryExpanded) stringResource(R.string.state_expanded) else stringResource(R.string.state_collapsed)
+    val tryContentDescription = stringResource(R.string.home_try_setup_description, state.testLocale.label())
+    val trySummary = stringResource(R.string.home_test_setup_summary, state.testLocale.label())
+    val showHideLabel = if (tryExpanded) stringResource(R.string.home_hide) else stringResource(R.string.home_show)
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
@@ -170,33 +191,34 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
                     .clickable { tryExpanded = !tryExpanded }
                     .semantics(mergeDescendants = true) {
                         role = Role.Button
-                        stateDescription = if (tryExpanded) "Expanded" else "Collapsed"
-                        contentDescription = "Try current setup, test speech in ${state.testLocale.label()}"
+                        stateDescription = tryStateDescription
+                        contentDescription = tryContentDescription
                     }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Try current setup", style = MaterialTheme.typography.titleSmall)
-                    Text("Test voice, speed, clarity and rules in ${state.testLocale.label()}", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.home_try_current_setup), style = MaterialTheme.typography.titleSmall)
+                    Text(trySummary, style = MaterialTheme.typography.bodySmall)
                 }
-                Text(if (tryExpanded) "Hide" else "Show", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(showHideLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
             if (tryExpanded) {
                 Column(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    var text by rememberSaveable { mutableStateOf("Home screen, page 1 of 3. Double-tap to activate Chrome.") }
+                    val sampleText = stringResource(R.string.home_sample_speech_text)
+                    var text by rememberSaveable { mutableStateOf(sampleText) }
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
-                        label = { Text("Text to speak") },
+                        label = { Text(stringResource(R.string.home_text_to_speak)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (state.languages.isNotEmpty()) {
                         DropdownSelector(
-                            label = "Language: ${state.testLocale.label()}",
+                            label = stringResource(R.string.home_language_label, state.testLocale.label()),
                             options = state.languages,
                             itemLabel = { it.locale.label() },
                             onSelect = { viewModel.setTestLocale(it.locale) },
@@ -208,17 +230,20 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
                             onClick = { viewModel.speak(text) },
                             enabled = text.isNotBlank(),
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                        ) { Text("Speak") }
+                        ) { Text(stringResource(R.string.home_speak)) }
                         OutlinedButton(
                             onClick = viewModel::stop,
                             enabled = state.speaking,
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                        ) { Text("Stop") }
+                        ) { Text(stringResource(R.string.home_stop)) }
                     }
-                    val timing = listOfNotNull(
-                        state.firstAudioMs?.let { "First sound after $it ms" },
-                        state.totalMs?.let { "finished in ${"%.1f".format(Locale.ROOT, it / 1000f)} s" }
-                    ).joinToString(", ")
+                    val firstSoundText = state.firstAudioMs?.let {
+                        stringResource(R.string.home_first_sound_ms, it)
+                    }
+                    val finishedText = state.totalMs?.let {
+                        stringResource(R.string.home_finished_in_s, "%.1f".format(Locale.ROOT, it / 1000f))
+                    }
+                    val timing = listOfNotNull(firstSoundText, finishedText).joinToString(", ")
                     if (timing.isNotEmpty()) {
                         Text(timing, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
@@ -228,6 +253,6 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
     }
 
     TextButton(onClick = onOpenSettings, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-        Text("Speed, volume, clarity, per-app profiles & tools in Settings")
+        Text(stringResource(R.string.home_settings_link_label))
     }
 }

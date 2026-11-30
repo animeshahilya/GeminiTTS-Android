@@ -18,31 +18,51 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun SettingsHub(state: UiState, onNavigate: (SettingsPage) -> Unit) {
     val lockLabels = listOfNotNull(
-        if (state.lockSpeed) "speed locked" else null,
-        if (state.lockPitch) "pitch locked" else null,
-        if (state.lockVolume) "vol locked" else null
+        if (state.lockSpeed) stringResource(R.string.settings_hub_speed_locked) else null,
+        if (state.lockPitch) stringResource(R.string.settings_hub_pitch_locked) else null,
+        if (state.lockVolume) stringResource(R.string.settings_hub_volume_locked) else null
     )
-    val audioSummary = buildString {
-        append("${formatFactor(state.baseSpeed)} • ${state.volumePercent}% vol • ${state.clarityPreset.label}")
-        if (lockLabels.isNotEmpty()) append(" (${lockLabels.joinToString(", ")})")
-    }
+    val audioSummaryBase = stringResource(
+        R.string.settings_hub_audio_summary,
+        formatFactor(state.baseSpeed),
+        state.volumePercent,
+        state.clarityPreset.label
+    )
+    val lockSuffix = if (lockLabels.isNotEmpty()) {
+        stringResource(R.string.settings_hub_locked_suffix, lockLabels.joinToString(", "))
+    } else ""
+    val audioSummary = audioSummaryBase + lockSuffix
 
     val opts = state.textOptions
     val textFeatures = listOfNotNull(
-        if (opts.readCodesDigits) "OTP digits" else null,
-        if (opts.indianNumbering) "Indian numbering" else null,
+        if (opts.readCodesDigits) stringResource(R.string.settings_hub_feature_otp_digits) else null,
+        if (opts.indianNumbering) stringResource(R.string.settings_hub_feature_indian_numbering) else null,
         if (opts.digitGrouping != DigitGroupingMode.OFF) opts.digitGrouping.label else null,
-        if (opts.cleanMarkdown) "Markdown" else null,
-        if (opts.silenceSymbols) "Silenced symbols" else null,
-        if (opts.splitCamelCase) "Code split" else null,
-        if (opts.shortenUrls) "Short URLs" else null,
-        if (opts.normalizeTechWords) "Tech words" else null
+        if (opts.cleanMarkdown) stringResource(R.string.settings_hub_feature_markdown) else null,
+        if (opts.silenceSymbols) stringResource(R.string.settings_hub_feature_silenced_symbols) else null,
+        if (opts.splitCamelCase) stringResource(R.string.settings_hub_feature_code_split) else null,
+        if (opts.shortenUrls) stringResource(R.string.settings_hub_feature_short_urls) else null,
+        if (opts.normalizeTechWords) stringResource(R.string.settings_hub_feature_tech_words) else null
     )
-    val textSummary = if (textFeatures.isEmpty()) "Standard Unicode & repeat cleaning" else textFeatures.joinToString(", ")
+    val textSummary = if (textFeatures.isEmpty()) {
+        stringResource(R.string.settings_hub_text_standard)
+    } else {
+        textFeatures.joinToString(", ")
+    }
 
-    val appSummary = if (state.appProfiles.isEmpty()) "No app overrides yet" else "${state.appProfiles.size} app(s) customized"
-    val presetSummary = state.activePresetName?.let { "Active: $it" }
-        ?: if (state.presets.isEmpty()) "Save setups for one-tap switching" else "${state.presets.size} saved"
+    val appSummary = if (state.appProfiles.isEmpty()) {
+        stringResource(R.string.settings_hub_apps_none)
+    } else {
+        stringResource(R.string.settings_hub_apps_count, state.appProfiles.size)
+    }
+    val activePresetName = state.activePresetName
+    val presetSummary = if (activePresetName != null) {
+        stringResource(R.string.settings_hub_preset_active, activePresetName)
+    } else if (state.presets.isEmpty()) {
+        stringResource(R.string.settings_hub_preset_none)
+    } else {
+        stringResource(R.string.settings_hub_preset_count, state.presets.size)
+    }
     // Tick while a timer is armed so the hub doesn't keep claiming "armed" after it expires.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(state.sleepStopAtMs) {
@@ -51,22 +71,27 @@ internal fun SettingsHub(state: UiState, onNavigate: (SettingsPage) -> Unit) {
             now = System.currentTimeMillis()
         }
     }
-    val utilSummary = buildString {
-        append(
-            when {
-                state.sleepStopAtMs <= 0L -> "Sleep timer off"
-                now >= state.sleepStopAtMs -> "Sleep timer active"
-                else -> "Sleep timer armed"
-            }
-        )
-        append(" • ")
-        append(if (state.recentSpeechEnabled) "Recent speech on (${state.recentSpeechCount})" else "Recent speech off")
+    val sleepSummary = stringResource(
+        when {
+            state.sleepStopAtMs <= 0L -> R.string.settings_hub_sleep_off
+            now >= state.sleepStopAtMs -> R.string.settings_hub_sleep_active
+            else -> R.string.settings_hub_sleep_armed
+        }
+    )
+    val recentSummary = if (state.recentSpeechEnabled) {
+        stringResource(R.string.settings_hub_recent_on, state.recentSpeechCount)
+    } else {
+        stringResource(R.string.settings_hub_recent_off)
     }
+    val utilSummary = stringResource(R.string.settings_hub_utilities_summary, sleepSummary, recentSummary)
 
     PreferenceRow(stringResource(SettingsPage.AUDIO.titleRes), audioSummary) { onNavigate(SettingsPage.AUDIO) }
     PreferenceRow(stringResource(SettingsPage.TEXT.titleRes), textSummary) { onNavigate(SettingsPage.TEXT) }
     PreferenceRow(stringResource(SettingsPage.APPS.titleRes), appSummary) { onNavigate(SettingsPage.APPS) }
     PreferenceRow(stringResource(SettingsPage.PRESETS.titleRes), presetSummary) { onNavigate(SettingsPage.PRESETS) }
     PreferenceRow(stringResource(SettingsPage.UTILITIES.titleRes), utilSummary) { onNavigate(SettingsPage.UTILITIES) }
-    PreferenceRow(stringResource(SettingsPage.BACKUP_ABOUT.titleRes), "Export or import JSON settings and dictionary") { onNavigate(SettingsPage.BACKUP_ABOUT) }
+    PreferenceRow(
+        stringResource(SettingsPage.BACKUP_ABOUT.titleRes),
+        stringResource(R.string.settings_hub_backup_summary)
+    ) { onNavigate(SettingsPage.BACKUP_ABOUT) }
 }

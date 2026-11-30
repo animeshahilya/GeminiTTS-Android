@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -101,6 +102,7 @@ fun PreferenceRow(title: String, summary: String, onClick: () -> Unit) {
                 .defaultMinSize(minHeight = 64.dp)
                 .clickable(onClick = onClick)
                 .semantics(mergeDescendants = true) {
+                    role = Role.Button
                     contentDescription = "$title, $summary"
                 }
                 .padding(vertical = 12.dp),
@@ -119,12 +121,14 @@ fun PreferenceRow(title: String, summary: String, onClick: () -> Unit) {
 
 @Composable
 fun SwitchRow(title: String, summary: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val onText = stringResource(R.string.state_on)
+    val offText = stringResource(R.string.state_off)
     Row(
         Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
             .toggleable(value = checked, onValueChange = onChange, role = Role.Switch)
-            .semantics(mergeDescendants = true) { stateDescription = if (checked) "On" else "Off" }
+            .semantics(mergeDescendants = true) { stateDescription = if (checked) onText else offText }
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -139,12 +143,14 @@ fun SwitchRow(title: String, summary: String, checked: Boolean, onChange: (Boole
 
 @Composable
 fun CheckboxRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val checkedText = stringResource(R.string.state_checked)
+    val uncheckedText = stringResource(R.string.state_not_checked)
     Row(
         Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
             .toggleable(value = checked, onValueChange = onChange, role = Role.Checkbox)
-            .semantics(mergeDescendants = true) { stateDescription = if (checked) "Checked" else "Not checked" },
+            .semantics(mergeDescendants = true) { stateDescription = if (checked) checkedText else uncheckedText },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics {})

@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -174,7 +175,7 @@ class RecentSpeechActivity : ComponentActivity() {
             )
         } else {
             val item = selected!!
-            val spellTruncatedNotice = stringResource(R.string.recent_speech_spell_truncated, MAX_SPELL_CHARS)
+            val spellTruncatedNotice = pluralStringResource(R.plurals.recent_speech_spell_truncated, MAX_SPELL_CHARS, MAX_SPELL_CHARS)
             AlertDialog(
                 onDismissRequest = { stopSpeech(); selected = null; spellNotice = null },
                 title = { Text(shorten(item.text), modifier = Modifier.semantics { heading() }) },

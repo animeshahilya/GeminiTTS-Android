@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- VoiceTab -->
+    <string name="home_not_default_engine_message">Gemini TTS isn\'t your preferred speech engine yet. Choose it in text-to-speech settings so TalkBack and other apps use it.</string>
+    <string name="home_open_tts_settings">Open text-to-speech settings</string>
+    <string name="home_presets">Presets</string>
+    <string name="home_voice">Voice</string>
+    <string name="home_looking_for_voices">Looking for voices…</string>
+    <string name="home_default_voice_hint">Default voice across every language unless overridden.</string>
+    <string name="home_stop_preview_of">Stop preview of %1$s</string>
+    <string name="home_preview_voice">Preview %1$s</string>
+    <string name="home_speaking">Speaking</string>
+    <string name="home_idle">Idle</string>
+    <string name="home_stop">Stop</string>
+    <string name="home_preview">Preview</string>
+    <string name="home_reading_style">Reading style</string>
+    <string name="home_reading_style_hint">Applies across apps, voices and languages unless overridden.</string>
+    <string name="home_style_speed">Style speed</string>
+    <string name="home_style_pitch">Style pitch</string>
+    <string name="home_pause_after_sentences">Pause after sentences</string>
+    <string name="home_pause_after_paragraphs">Pause after paragraphs</string>
+    <string name="home_try_setup_description">Try current setup, test speech in %1$s</string>
+    <string name="home_try_current_setup">Try current setup</string>
+    <string name="home_test_setup_summary">Test voice, speed, clarity and rules in %1$s</string>
+    <string name="home_hide">Hide</string>
+    <string name="home_show">Show</string>
+    <string name="home_sample_speech_text">Home screen, page 1 of 3. Double-tap to activate Chrome.</string>
+    <string name="home_text_to_speak">Text to speak</string>
+    <string name="home_language_label">Language: %1$s</string>
+    <string name="home_speak">Speak</string>
+    <string name="home_first_sound_ms">First sound after %1$d ms</string>
+    <string name="home_finished_in_s">finished in %1$s s</string>
+    <string name="home_settings_link_label">Speed, volume, clarity, per-app profiles &amp; tools in Settings</string>
+
+    <!-- LanguagesTab -->
+    <string name="home_languages">Languages</string>
+    <string name="home_languages_intro">Download languages for offline pronunciation, or tune voice, speed, pitch and volume per language.</string>
+    <string name="home_auto_download_title">Download languages automatically</string>
+    <string name="home_auto_download_summary">The first time an app reads a language, its voice downloads in the background.</string>
+    <string name="home_looking_for_languages">Looking for languages…</string>
+    <string name="home_status_checking">checking</string>
+    <string name="home_status_ready">ready</string>
+    <string name="home_status_not_downloaded">not downloaded</string>
+    <string name="home_status_downloading_mb">downloading, %1$d MB</string>
+    <string name="home_status_downloading">downloading</string>
+    <string name="home_hidden">hidden</string>
+    <string name="home_override_summary">" (%1$s)"</string>
+    <string name="home_language_row">%1$s: %2$s%3$s</string>
+    <string name="home_download_language">Download %1$s</string>
+    <string name="home_download">Download</string>
+    <string name="home_customize_language">Customize %1$s</string>
+    <string name="home_tune">Tune</string>
+    <string name="home_global_default">Global default</string>
+    <string name="home_voice_label">Voice: %1$s</string>
+    <string name="home_language_prefix">Language</string>
+    <string name="home_show_in_system_list">Show in system language list</string>
+    <string name="home_show_in_system_summary">Keep this language visible to Android TTS settings.</string>
+    <string name="home_save">Save</string>
+    <string name="home_reset">Reset</string>
+    <string name="home_cancel">Cancel</string>
+
+    <!-- DictionaryTab -->
+    <string name="home_add_rule">Add rule</string>
+    <string name="home_import_dic">Import .dic</string>
+    <string name="home_export_dic">Export .dic</string>
+    <string name="home_search_rules">Search rules</string>
+    <string name="home_filter_all">All</string>
+    <string name="home_filter_words">Words</string>
+    <string name="home_filter_single_char">Single char</string>
+    <string name="home_hide_test">Hide test</string>
+    <string name="home_test">Test</string>
+    <string name="home_test_dictionary_phrase">Test dictionary on phrase</string>
+    <string name="home_test_result">Result: %1$s</string>
+    <string name="home_your_pronunciations">Your pronunciations (%1$d)</string>
+    <string name="home_empty_rules">No pronunciation rules yet. Tap Add rule or import an NVDA .dic file.</string>
+    <string name="home_no_matching_rules">No rules match your filter.</string>
+    <string name="home_nothing">nothing</string>
+    <string name="home_flag_regex">regex</string>
+    <string name="home_flag_substring">substring</string>
+    <string name="home_flag_case">case</string>
+    <string name="home_flag_single_char">single char</string>
+    <string name="home_flag_suffix">" (%1$s)"</string>
+    <string name="home_rule_display">%1$s → %2$s%3$s</string>
+    <string name="home_rule_description">%1$s, said as %2$s%3$s</string>
+    <string name="home_edit_rule">Edit %1$s</string>
+    <string name="home_edit">Edit</string>
+    <string name="home_delete_rule">Delete %1$s</string>
+    <string name="home_delete">Delete</string>
+
+    <!-- DictionaryDialogs -->
+    <string name="home_edit_pronunciation">Edit pronunciation</string>
+    <string name="home_add_pronunciation">Add pronunciation</string>
+    <string name="home_word_or_pattern">Word or pattern</string>
+    <string name="home_say_it_as">Say it as</string>
+    <string name="home_regular_expression">Regular expression</string>
+    <string name="home_whole_words_only">Whole words only</string>
+    <string name="home_case_sensitive">Case sensitive</string>
+    <string name="home_single_character">Single character / spelling only</string>
+    <string name="home_all_languages">All languages</string>
+    <string name="home_language_option">%1$s (%2$s)</string>
+    <string name="home_add">Add</string>
+</resources>

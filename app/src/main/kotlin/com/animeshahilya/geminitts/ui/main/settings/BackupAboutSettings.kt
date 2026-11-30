@@ -27,28 +27,27 @@ private const val FEEDBACK_LINK = "https://chat.whatsapp.com/HKVrT3hFRsjER9mE2Jo
 internal fun BackupAboutSettingsPage(onExportBackup: () -> Unit, onImportBackup: () -> Unit) {
     val context = LocalContext.current
 
-    SectionTitle("Backup & restore")
+    SectionTitle(stringResource(R.string.settings_backup_title))
     Text(
-        "Export or restore all settings, per-language overrides, per-app profiles, presets and dictionary rules as one JSON file.",
+        stringResource(R.string.settings_backup_description),
         style = MaterialTheme.typography.bodySmall
     )
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = onExportBackup, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Export JSON") }
-        OutlinedButton(onClick = onImportBackup, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Import JSON") }
+        Button(onClick = onExportBackup, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text(stringResource(R.string.settings_backup_export)) }
+        OutlinedButton(onClick = onImportBackup, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text(stringResource(R.string.settings_backup_import)) }
     }
 
     HorizontalDivider()
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
     }
-    SectionTitle("${stringResource(R.string.app_name)} $version")
-    Text(
-        "A text-to-speech engine for TalkBack and other apps using the on-device GenAI voices in Google's Speech Services. Speech is made on the phone; nothing leaves your device."
-    )
-    Text("Not made by or affiliated with Google.", style = MaterialTheme.typography.bodySmall)
+    val appName = stringResource(R.string.app_name)
+    SectionTitle(stringResource(R.string.settings_about_title, appName, version))
+    Text(stringResource(R.string.settings_about_description))
+    Text(stringResource(R.string.settings_about_affiliation), style = MaterialTheme.typography.bodySmall)
     Button(onClick = {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, FEEDBACK_LINK.toUri())) }
     }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-        Text("Join adev ally on WhatsApp")
+        Text(stringResource(R.string.settings_about_feedback))
     }
 }

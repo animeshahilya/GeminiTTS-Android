@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- SettingsHub -->
+    <string name="settings_hub_speed_locked">speed locked</string>
+    <string name="settings_hub_pitch_locked">pitch locked</string>
+    <string name="settings_hub_volume_locked">vol locked</string>
+    <string name="settings_hub_audio_summary">%1$s • %2$d%% vol • %3$s</string>
+    <string name="settings_hub_locked_suffix">" (%1$s)"</string>
+    <string name="settings_hub_feature_otp_digits">OTP digits</string>
+    <string name="settings_hub_feature_indian_numbering">Indian numbering</string>
+    <string name="settings_hub_feature_markdown">Markdown</string>
+    <string name="settings_hub_feature_silenced_symbols">Silenced symbols</string>
+    <string name="settings_hub_feature_code_split">Code split</string>
+    <string name="settings_hub_feature_short_urls">Short URLs</string>
+    <string name="settings_hub_feature_tech_words">Tech words</string>
+    <string name="settings_hub_text_standard">Standard Unicode &amp; repeat cleaning</string>
+    <string name="settings_hub_apps_none">No app overrides yet</string>
+    <string name="settings_hub_apps_count">%1$d app(s) customized</string>
+    <string name="settings_hub_preset_active">Active: %1$s</string>
+    <string name="settings_hub_preset_none">Save setups for one-tap switching</string>
+    <string name="settings_hub_preset_count">%1$d saved</string>
+    <string name="settings_hub_sleep_off">Sleep timer off</string>
+    <string name="settings_hub_sleep_active">Sleep timer active</string>
+    <string name="settings_hub_sleep_armed">Sleep timer armed</string>
+    <string name="settings_hub_recent_on">Recent speech on (%1$d)</string>
+    <string name="settings_hub_recent_off">Recent speech off</string>
+    <string name="settings_hub_utilities_summary">%1$s • %2$s</string>
+    <string name="settings_hub_backup_summary">Export or import JSON settings and dictionary</string>
+
+    <!-- AudioSettings -->
+    <string name="settings_audio_section_speed">Speed, pitch, volume &amp; locks</string>
+    <string name="settings_audio_base_speed">Base speed</string>
+    <string name="settings_audio_lock_speed">Lock speed</string>
+    <string name="settings_audio_lock_speed_summary">Ignore speed requested by TalkBack or apps; always use your speed and style.</string>
+    <string name="settings_audio_base_pitch">Base pitch</string>
+    <string name="settings_audio_lock_pitch">Lock pitch</string>
+    <string name="settings_audio_lock_pitch_summary">Ignore pitch changes requested by apps.</string>
+    <string name="settings_audio_volume_boost">Volume &amp; boost</string>
+    <string name="settings_audio_lock_volume">Lock volume</string>
+    <string name="settings_audio_lock_volume_summary">Ignore caller volume ducking or scaling.</string>
+    <string name="settings_audio_section_clarity">Clarity &amp; silence</string>
+    <string name="settings_audio_clarity_description">Consonant presence boost with true-peak clip protection.</string>
+    <string name="settings_audio_leveler">Loudness leveler</string>
+    <string name="settings_audio_leveler_summary">Gently evens out quiet syllables in longer speech.</string>
+    <string name="settings_audio_trim_silence">Trim leading silence</string>
+    <string name="settings_audio_trim_silence_summary">Strips initial dead air on swipes and cached clips.</string>
+    <string name="settings_audio_section_cache">Saved audio cache</string>
+    <string name="settings_audio_remember_phrases">Remember spoken phrases</string>
+    <string name="settings_audio_cache_summary">%1$d phrases (%2$s MB cached, up to 64 MB).</string>
+    <string name="settings_audio_clear_cache">Clear saved audio</string>
+
+    <!-- TextSettings -->
+    <string name="settings_text_section_numbers">Numbers &amp; OTP codes</string>
+    <string name="settings_text_read_codes">Read OTP &amp; PIN codes digit by digit</string>
+    <string name="settings_text_read_codes_summary">Detects codes near keywords like OTP, PIN, account, password.</string>
+    <string name="settings_text_preserve_zeros">Preserve leading zeros</string>
+    <string name="settings_text_preserve_zeros_summary">Reads 007 as 0 0 7 while leaving times and dates intact.</string>
+    <string name="settings_text_indian_numbering">Indian numbering</string>
+    <string name="settings_text_indian_numbering_summary">Reads 10,00,000, ₹5L and 2cr in lakh and crore.</string>
+    <string name="settings_text_digit_grouping">Digit grouping for long numbers</string>
+    <string name="settings_text_min_digits">Minimum digits</string>
+    <string name="settings_text_digits_unit">digits</string>
+    <string name="settings_text_section_chat">Chat, Markdown &amp; symbols</string>
+    <string name="settings_text_fancy_unicode">Normalize fancy Unicode fonts</string>
+    <string name="settings_text_fancy_unicode_summary">Reads styled letters like 𝐇𝐞𝐥𝐥𝐨 as normal words.</string>
+    <string name="settings_text_collapse_repeats">Collapse repeated emojis &amp; symbols</string>
+    <string name="settings_text_collapse_repeats_summary">Turns 😂😂😂😂 into 😂, 4 and ----- into a brief pause.</string>
+    <string name="settings_text_clean_markdown">Clean Markdown formatting</string>
+    <string name="settings_text_clean_markdown_summary">Strips **bold**, `code`, # headings, and keeps [link](url) text.</string>
+    <string name="settings_text_silence_symbols">Silence formatting symbols</string>
+    <string name="settings_text_silence_symbols_summary">Mutes decorative symbols while keeping -5, 3.14 and emails intact.</string>
+    <string name="settings_text_silenced_symbols_label">Silenced symbols</string>
+    <string name="settings_text_add_markdown">+ Markdown</string>
+    <string name="settings_text_add_formatting">+ Formatting</string>
+    <string name="settings_text_add_bullets">+ Bullets</string>
+    <string name="settings_text_reset">Reset</string>
+    <string name="settings_text_split_case">Split CamelCase &amp; snake_case</string>
+    <string name="settings_text_split_case_summary">Reads getUserName as get User Name and user_id as user id.</string>
+    <string name="settings_text_short_urls">Shorten web links</string>
+    <string name="settings_text_short_urls_summary">Reads domain and path without https://www. or tracking parameters.</string>
+    <string name="settings_text_tech_words">Tech words &amp; acronyms</string>
+    <string name="settings_text_tech_words_summary">Pronounces ChatGPT, UPI, OTP, GPay, JSON and similar terms clearly.</string>
+    <string name="settings_text_test_default">**OTP** 482910 for getUserName at https://example.com?id=1234567890 😂😂😂😂</string>
+    <string name="settings_text_test_label">Test text processing</string>
+    <string name="settings_text_output">Output: %1$s</string>
+
+    <!-- AppProfilesSettings / SettingsDialogs -->
+    <string name="settings_apps_description">Give TalkBack, book readers or other apps their own speed, pitch, volume, voice, style or text preset.</string>
+    <string name="settings_apps_add_or_pick">Add or pick app</string>
+    <string name="settings_apps_none">No per-app overrides yet.</string>
+    <string name="settings_screen_reader_suffix">" (Screen reader)"</string>
+    <string name="settings_apps_default">Default settings</string>
+    <string name="settings_apps_edit">Edit</string>
+    <string name="settings_apps_remove">Remove</string>
+
+    <!-- PresetsSettings -->
+    <string name="settings_presets_description">Save your active voice, style, speed, pitch, volume, clarity and text rules to switch in one tap or via the Voice preset Quick Settings tile.</string>
+    <string name="settings_presets_save_current">Save current setup as preset</string>
+    <string name="settings_presets_none">No presets saved yet.</string>
+    <string name="settings_presets_in_use_suffix">" (in use)"</string>
+    <string name="settings_presets_default_voice">default</string>
+    <string name="settings_presets_summary">%1$s • %2$s • %3$d%%</string>
+    <string name="settings_presets_apply_description">Apply preset %1$s</string>
+    <string name="settings_presets_delete_description">Delete preset %1$s</string>
+    <string name="settings_presets_apply">Apply</string>
+    <string name="settings_presets_delete">Delete</string>
+    <string name="settings_presets_save_dialog_title">Save preset</string>
+    <string name="settings_presets_name_label">Preset name (e.g. Fast Navigation)</string>
+    <string name="settings_presets_save">Save</string>
+    <string name="settings_presets_cancel">Cancel</string>
+
+    <!-- UtilitiesSettings -->
+    <string name="settings_utilities_sleep_title">Sleep timer</string>
+    <string name="settings_utilities_sleep_off_status">Off.</string>
+    <string name="settings_utilities_sleep_active_status">Active: reading apps are paused (TalkBack still speaks).</string>
+    <string name="settings_utilities_sleep_pausing_status">Pausing reading apps %1$s (TalkBack never pauses).</string>
+    <string name="settings_utilities_sleep_off_description">Turn off sleep timer</string>
+    <string name="settings_utilities_sleep_off_label">Off</string>
+    <string name="settings_utilities_minutes_description">%1$d minutes</string>
+    <string name="settings_utilities_minutes_short">%1$dm</string>
+    <string name="settings_utilities_recent_title">Recent speech</string>
+    <string name="settings_utilities_capture_recent">Capture recent speech in memory</string>
+    <string name="settings_utilities_capture_recent_summary">Keeps the last 15 spoken utterances for 5 minutes (never saved to disk). Also controlled by the Recent speech Quick Settings tile.</string>
+    <string name="settings_utilities_open_recent">Open recent speech (%1$d)</string>
+
+    <!-- BackupAboutSettings -->
+    <string name="settings_backup_title">Backup &amp; restore</string>
+    <string name="settings_backup_description">Export or restore all settings, per-language overrides, per-app profiles, presets and dictionary rules as one JSON file.</string>
+    <string name="settings_backup_export">Export JSON</string>
+    <string name="settings_backup_import">Import JSON</string>
+    <string name="settings_about_title">%1$s %2$s</string>
+    <string name="settings_about_description">A text-to-speech engine for TalkBack and other apps using the on-device GenAI voices in Google\'s Speech Services. Speech is made on the phone; nothing leaves your device.</string>
+    <string name="settings_about_affiliation">Not made by or affiliated with Google.</string>
+    <string name="settings_about_feedback">Join adev ally on WhatsApp</string>
+
+    <!-- SettingsDialogs -->
+    <string name="settings_dialog_choose_app">Choose app</string>
+    <string name="settings_dialog_search_apps">Search apps</string>
+    <string name="settings_dialog_close">Close</string>
+    <string name="settings_dialog_voice_label">Voice: %1$s</string>
+    <string name="settings_global_default">Global default</string>
+    <string name="settings_dialog_style_label">Style: %1$s</string>
+    <string name="settings_global_style">Global style</string>
+    <string name="settings_dialog_text_rules_label">Text rules: %1$s</string>
+    <string name="settings_dialog_app_prefix">App</string>
+    <string name="settings_dialog_save">Save</string>
+    <string name="settings_dialog_clear">Clear</string>
+    <string name="settings_dialog_cancel">Cancel</string>
+
+</resources>

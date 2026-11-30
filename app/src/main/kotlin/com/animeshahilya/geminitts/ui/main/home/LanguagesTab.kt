@@ -33,7 +33,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.LanguageOverride
 import com.animeshahilya.geminitts.data.label
 import java.util.Locale
@@ -44,42 +46,49 @@ import androidx.compose.runtime.setValue
 fun LanguagesTab(state: UiState, viewModel: MainScreenViewModel) {
     var editingLocale by rememberSaveable { mutableStateOf<Locale?>(null) }
 
-    SectionTitle("Languages")
+    SectionTitle(stringResource(R.string.home_languages))
     Text(
-        "Download languages for offline pronunciation, or tune voice, speed, pitch and volume per language.",
+        stringResource(R.string.home_languages_intro),
         style = MaterialTheme.typography.bodySmall
     )
     SwitchRow(
-        "Download languages automatically",
-        "The first time an app reads a language, its voice downloads in the background.",
+        stringResource(R.string.home_auto_download_title),
+        stringResource(R.string.home_auto_download_summary),
         state.autoDownload,
         viewModel::setAutoDownload
     )
-    if (state.loading) Text("Looking for languages…")
+    if (state.loading) Text(stringResource(R.string.home_looking_for_languages))
 
     state.languages.forEach { row ->
         val name = row.locale.label()
         val tag = row.locale.toLanguageTag()
         val ov = state.languageOverrides[tag]
         val status = when (val s = row.status) {
-            ModelStatus.Checking -> "checking"
-            ModelStatus.Ready -> "ready"
-            ModelStatus.NeedsDownload -> "not downloaded"
-            is ModelStatus.Downloading -> if (s.bytes > 0) "downloading, ${s.bytes / (1024 * 1024)} MB" else "downloading"
+            ModelStatus.Checking -> stringResource(R.string.home_status_checking)
+            ModelStatus.Ready -> stringResource(R.string.home_status_ready)
+            ModelStatus.NeedsDownload -> stringResource(R.string.home_status_not_downloaded)
+            is ModelStatus.Downloading -> if (s.bytes > 0) {
+                stringResource(R.string.home_status_downloading_mb, s.bytes / (1024 * 1024))
+            } else {
+                stringResource(R.string.home_status_downloading)
+            }
             is ModelStatus.Unavailable -> s.reason
         }
         val overrideSummary = ov?.let {
             val parts = listOfNotNull(it.voiceId) +
                 formatOverrideFactors(it.speed, it.pitch, it.volume) +
-                listOfNotNull(if (!it.enabled) "hidden" else null)
-            if (parts.isEmpty()) null else " (${parts.joinToString(", ")})"
+                listOfNotNull(if (!it.enabled) stringResource(R.string.home_hidden) else null)
+            if (parts.isEmpty()) null else stringResource(R.string.home_override_summary, parts.joinToString(", "))
         }.orEmpty()
+        val rowText = stringResource(R.string.home_language_row, name, status, overrideSummary)
+        val downloadDescription = stringResource(R.string.home_download_language, name)
+        val customizeDescription = stringResource(R.string.home_customize_language, name)
         Row(
             Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "$name: $status$overrideSummary",
+                rowText,
                 // Announce finished downloads/errors, but don't read out every progress tick.
                 modifier = Modifier.weight(1f).let {
                     if (row.status is ModelStatus.Downloading) it else it.semantics { liveRegion = LiveRegionMode.Polite }
@@ -89,14 +98,14 @@ fun LanguagesTab(state: UiState, viewModel: MainScreenViewModel) {
                 TextButton(
                     onClick = { viewModel.download(row.locale) },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                        .semantics { contentDescription = "Download $name" }
-                ) { Text("Download") }
+                        .semantics { contentDescription = downloadDescription }
+                ) { Text(stringResource(R.string.home_download)) }
             }
             TextButton(
                 onClick = { editingLocale = row.locale },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    .semantics { contentDescription = "Customize $name" }
-            ) { Text("Tune") }
+                    .semantics { contentDescription = customizeDescription }
+            ) { Text(stringResource(R.string.home_tune)) }
         }
     }
 
@@ -123,6 +132,9 @@ internal fun LanguageOverrideDialog(
     var pitch by rememberSaveable { mutableFloatStateOf(initial.pitch) }
     var volume by rememberSaveable { mutableFloatStateOf(initial.volume) }
     var enabled by rememberSaveable { mutableStateOf(initial.enabled) }
+    val globalDefault = stringResource(R.string.home_global_default)
+    val voiceLabel = stringResource(R.string.home_voice_label, voiceId ?: globalDefault)
+    val languagePrefix = stringResource(R.string.home_language_prefix)
 
     AppAlertDialog(
         onDismissRequest = onDismiss,
@@ -130,14 +142,14 @@ internal fun LanguageOverrideDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DropdownSelector(
-                    label = "Voice: ${voiceId ?: "Global default"}",
+                    label = voiceLabel,
                     options = listOf<VoiceChoice?>(null) + voices,
-                    itemLabel = { it?.let { v -> describeVoice(v.id, v.gender) } ?: "Global default" },
+                    itemLabel = { it?.let { v -> describeVoice(v.id, v.gender) } ?: globalDefault },
                     onSelect = { voiceId = it?.id },
                     isSelected = { it?.id == voiceId }
                 )
                 OverrideSliders(
-                    prefix = "Language",
+                    prefix = languagePrefix,
                     speed = speed,
                     pitch = pitch,
                     volume = volume,
@@ -145,20 +157,24 @@ internal fun LanguageOverrideDialog(
                     onPitchChange = { pitch = it },
                     onVolumeChange = { volume = it }
                 )
-                SwitchRow("Show in system language list", "Keep this language visible to Android TTS settings.", enabled) { enabled = it }
+                SwitchRow(
+                    stringResource(R.string.home_show_in_system_list),
+                    stringResource(R.string.home_show_in_system_summary),
+                    enabled
+                ) { enabled = it }
             }
         },
         confirmButton = {
             Button(onClick = { onSave(LanguageOverride(locale.toLanguageTag(), voiceId, speed, pitch, volume, enabled)) }) {
-                Text("Save")
+                Text(stringResource(R.string.home_save))
             }
         },
         dismissButton = {
             Row {
                 if (!initial.isDefault) {
-                    TextButton(onClick = { onSave(LanguageOverride(locale.toLanguageTag())) }) { Text("Reset") }
+                    TextButton(onClick = { onSave(LanguageOverride(locale.toLanguageTag())) }) { Text(stringResource(R.string.home_reset)) }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_cancel)) }
             }
         }
     )

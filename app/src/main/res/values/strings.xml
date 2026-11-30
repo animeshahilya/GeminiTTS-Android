@@ -29,7 +29,10 @@
     <string name="recent_speech_say_again">Say again</string>
     <string name="recent_speech_say_slowly">Say slowly</string>
     <string name="recent_speech_spell">Spell character by character</string>
-    <string name="recent_speech_spell_truncated">Spelling first %1$d characters.</string>
+    <plurals name="recent_speech_spell_truncated">
+        <item quantity="one">Spelling first %1$d character.</item>
+        <item quantity="other">Spelling first %1$d characters.</item>
+    </plurals>
     <string name="recent_speech_stop">Stop speaking</string>
     <string name="recent_speech_copy">Copy text</string>
     <string name="recent_speech_copied">Copied to clipboard</string>
@@ -41,4 +44,12 @@
     <string name="slider_reset_description">Reset %1$s to default</string>
     <string name="slider_decrease_description">Decrease %1$s</string>
     <string name="slider_increase_description">Increase %1$s</string>
+
+    <!-- Accessibility states -->
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+    <string name="state_checked">Checked</string>
+    <string name="state_not_checked">Not checked</string>
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
 </resources>

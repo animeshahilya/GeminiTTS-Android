@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -38,17 +39,29 @@ import androidx.compose.runtime.setValue
 internal fun TextSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
     val opts = state.textOptions
 
-    SectionTitle("Numbers & OTP codes")
-    SwitchRow("Read OTP & PIN codes digit by digit", "Detects codes near keywords like OTP, PIN, account, password.", opts.readCodesDigits) { v ->
+    SectionTitle(stringResource(R.string.settings_text_section_numbers))
+    SwitchRow(
+        stringResource(R.string.settings_text_read_codes),
+        stringResource(R.string.settings_text_read_codes_summary),
+        opts.readCodesDigits
+    ) { v ->
         viewModel.updateTextOptions { it.copy(readCodesDigits = v) }
     }
-    SwitchRow("Preserve leading zeros", "Reads 007 as 0 0 7 while leaving times and dates intact.", opts.preserveLeadingZeros) { v ->
+    SwitchRow(
+        stringResource(R.string.settings_text_preserve_zeros),
+        stringResource(R.string.settings_text_preserve_zeros_summary),
+        opts.preserveLeadingZeros
+    ) { v ->
         viewModel.updateTextOptions { it.copy(preserveLeadingZeros = v) }
     }
-    SwitchRow("Indian numbering", "Reads 10,00,000, ₹5L and 2cr in lakh and crore.", opts.indianNumbering) { v ->
+    SwitchRow(
+        stringResource(R.string.settings_text_indian_numbering),
+        stringResource(R.string.settings_text_indian_numbering_summary),
+        opts.indianNumbering
+    ) { v ->
         viewModel.updateTextOptions { it.copy(indianNumbering = v) }
     }
-    Text("Digit grouping for long numbers", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.settings_text_digit_grouping), style = MaterialTheme.typography.titleSmall)
     RadioOptionGroup(
         options = DigitGroupingMode.entries,
         isSelected = { it == opts.digitGrouping },
@@ -58,10 +71,10 @@ internal fun TextSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
     )
     if (opts.digitGrouping != DigitGroupingMode.OFF) {
         IntSlider(
-            label = "Minimum digits",
+            label = stringResource(R.string.settings_text_min_digits),
             value = opts.digitGroupMinLen,
             range = 2..10,
-            unit = "digits",
+            unit = stringResource(R.string.settings_text_digits_unit),
             defaultValue = 5
         ) { len ->
             viewModel.updateTextOptions { it.copy(digitGroupMinLen = len) }
@@ -69,24 +82,40 @@ internal fun TextSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
     }
 
     HorizontalDivider()
-    SectionTitle("Chat, Markdown & symbols")
-    SwitchRow("Normalize fancy Unicode fonts", "Reads styled letters like 𝐇𝐞𝐥𝐥𝐨 as normal words.", opts.normalizeFancyUnicode) { v ->
+    SectionTitle(stringResource(R.string.settings_text_section_chat))
+    SwitchRow(
+        stringResource(R.string.settings_text_fancy_unicode),
+        stringResource(R.string.settings_text_fancy_unicode_summary),
+        opts.normalizeFancyUnicode
+    ) { v ->
         viewModel.updateTextOptions { it.copy(normalizeFancyUnicode = v) }
     }
-    SwitchRow("Collapse repeated emojis & symbols", "Turns 😂😂😂😂 into 😂, 4 and ----- into a brief pause.", opts.collapseRepeats) { v ->
+    SwitchRow(
+        stringResource(R.string.settings_text_collapse_repeats),
+        stringResource(R.string.settings_text_collapse_repeats_summary),
+        opts.collapseRepeats
+    ) { v ->
         viewModel.updateTextOptions { it.copy(collapseRepeats = v) }
     }
-    SwitchRow("Clean Markdown formatting", "Strips **bold**, `code`, # headings, and keeps [link](url) text.", opts.cleanMarkdown) { v ->
+    SwitchRow(
+        stringResource(R.string.settings_text_clean_markdown),
+        stringResource(R.string.settings_text_clean_markdown_summary),
+        opts.cleanMarkdown
+    ) { v ->
         viewModel.updateTextOptions { it.copy(cleanMarkdown = v) }
     }
-    SwitchRow("Silence formatting symbols", "Mutes decorative symbols while keeping -5, 3.14 and emails intact.", opts.silenceSymbols) { v ->
+    SwitchRow(
+        stringResource(R.string.settings_text_silence_symbols),
+        stringResource(R.string.settings_text_silence_symbols_summary),
+        opts.silenceSymbols
+    ) { v ->
         viewModel.updateTextOptions { it.copy(silenceSymbols = v) }
     }
     if (opts.silenceSymbols) {
         OutlinedTextField(
             value = opts.silencedSymbols,
             onValueChange = { s -> viewModel.updateTextOptions { it.copy(silencedSymbols = s) } },
-            label = { Text("Silenced symbols") },
+            label = { Text(stringResource(R.string.settings_text_silenced_symbols_label)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -97,42 +126,56 @@ internal fun TextSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
             OutlinedButton(
                 onClick = { viewModel.updateTextOptions { it.copy(silencedSymbols = (it.silencedSymbols + TextOptions.MARKDOWN_SYMBOLS).toSet().joinToString("")) } },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-            ) { Text("+ Markdown") }
+            ) { Text(stringResource(R.string.settings_text_add_markdown)) }
             OutlinedButton(
                 onClick = { viewModel.updateTextOptions { it.copy(silencedSymbols = (it.silencedSymbols + TextOptions.CODE_SYMBOLS).toSet().joinToString("")) } },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-            ) { Text("+ Formatting") }
+            ) { Text(stringResource(R.string.settings_text_add_formatting)) }
             OutlinedButton(
                 onClick = { viewModel.updateTextOptions { it.copy(silencedSymbols = (it.silencedSymbols + TextOptions.BULLET_SYMBOLS).toSet().joinToString("")) } },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-            ) { Text("+ Bullets") }
+            ) { Text(stringResource(R.string.settings_text_add_bullets)) }
             OutlinedButton(
                 onClick = { viewModel.updateTextOptions { it.copy(silencedSymbols = TextOptions.DEFAULT_SILENCED_SYMBOLS) } },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-            ) { Text("Reset") }
+            ) { Text(stringResource(R.string.settings_text_reset)) }
         }
     }
-    SwitchRow("Split CamelCase & snake_case", "Reads getUserName as get User Name and user_id as user id.", opts.splitCamelCase) { v ->
+    SwitchRow(
+        stringResource(R.string.settings_text_split_case),
+        stringResource(R.string.settings_text_split_case_summary),
+        opts.splitCamelCase
+    ) { v ->
         viewModel.updateTextOptions { it.copy(splitCamelCase = v) }
     }
-    SwitchRow("Shorten web links", "Reads domain and path without https://www. or tracking parameters.", opts.shortenUrls) { v ->
+    SwitchRow(
+        stringResource(R.string.settings_text_short_urls),
+        stringResource(R.string.settings_text_short_urls_summary),
+        opts.shortenUrls
+    ) { v ->
         viewModel.updateTextOptions { it.copy(shortenUrls = v) }
     }
-    SwitchRow("Tech words & acronyms", "Pronounces ChatGPT, UPI, OTP, GPay, JSON and similar terms clearly.", opts.normalizeTechWords) { v ->
+    SwitchRow(
+        stringResource(R.string.settings_text_tech_words),
+        stringResource(R.string.settings_text_tech_words_summary),
+        opts.normalizeTechWords
+    ) { v ->
         viewModel.updateTextOptions { it.copy(normalizeTechWords = v) }
     }
 
     HorizontalDivider()
-    var testInput by rememberSaveable { mutableStateOf("**OTP** 482910 for getUserName at https://example.com?id=1234567890 😂😂😂😂") }
+    val defaultTestInput = stringResource(R.string.settings_text_test_default)
+    var testInput by rememberSaveable { mutableStateOf(defaultTestInput) }
     OutlinedTextField(
         value = testInput,
         onValueChange = { testInput = it },
-        label = { Text("Test text processing") },
+        label = { Text(stringResource(R.string.settings_text_test_label)) },
         modifier = Modifier.fillMaxWidth()
     )
     val processed = remember(testInput, opts, state.rules, state.testLocale) { viewModel.previewTextTransform(testInput) }
+    val outputText = stringResource(R.string.settings_text_output, processed)
     Text(
-        "Output: $processed",
+        outputText,
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     )

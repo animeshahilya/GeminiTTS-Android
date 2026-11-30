@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -48,13 +49,17 @@ internal fun UtilitiesSettingsPage(state: UiState, viewModel: MainScreenViewMode
         }
     }
 
-    SectionTitle("Sleep timer")
+    SectionTitle(stringResource(R.string.settings_utilities_sleep_title))
     val sleepStatus = when {
-        state.sleepStopAtMs <= 0L -> "Off."
-        now >= state.sleepStopAtMs -> "Active: reading apps are paused (TalkBack still speaks)."
-        else -> "Pausing reading apps ${DateUtils.getRelativeTimeSpanString(state.sleepStopAtMs, now, DateUtils.MINUTE_IN_MILLIS)} (TalkBack never pauses)."
+        state.sleepStopAtMs <= 0L -> stringResource(R.string.settings_utilities_sleep_off_status)
+        now >= state.sleepStopAtMs -> stringResource(R.string.settings_utilities_sleep_active_status)
+        else -> stringResource(
+            R.string.settings_utilities_sleep_pausing_status,
+            DateUtils.getRelativeTimeSpanString(state.sleepStopAtMs, now, DateUtils.MINUTE_IN_MILLIS).toString()
+        )
     }
     Text(sleepStatus, style = MaterialTheme.typography.bodySmall)
+    val sleepOffDescription = stringResource(R.string.settings_utilities_sleep_off_description)
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -63,25 +68,28 @@ internal fun UtilitiesSettingsPage(state: UiState, viewModel: MainScreenViewMode
             onClick = { viewModel.armSleepTimer(0) },
             enabled = state.sleepStopAtMs > 0L,
             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                .semantics { contentDescription = "Turn off sleep timer" }
-        ) { Text("Off") }
+                .semantics { contentDescription = sleepOffDescription }
+        ) { Text(stringResource(R.string.settings_utilities_sleep_off_label)) }
         listOf(15, 30, 45, 60).forEach { mins ->
+            val minutesDescription = stringResource(R.string.settings_utilities_minutes_description, mins)
+            val minutesLabel = stringResource(R.string.settings_utilities_minutes_short, mins)
             FilledTonalButton(
                 onClick = { viewModel.armSleepTimer(mins) },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    .semantics { contentDescription = "$mins minutes" }
-            ) { Text("${mins}m") }
+                    .semantics { contentDescription = minutesDescription }
+            ) { Text(minutesLabel) }
         }
     }
 
     HorizontalDivider()
-    SectionTitle("Recent speech")
+    SectionTitle(stringResource(R.string.settings_utilities_recent_title))
     SwitchRow(
-        "Capture recent speech in memory",
-        "Keeps the last 15 spoken utterances for 5 minutes (never saved to disk). Also controlled by the Recent speech Quick Settings tile.",
+        stringResource(R.string.settings_utilities_capture_recent),
+        stringResource(R.string.settings_utilities_capture_recent_summary),
         state.recentSpeechEnabled,
         viewModel::setRecentSpeechEnabled
     )
+    val openRecentLabel = stringResource(R.string.settings_utilities_open_recent, state.recentSpeechCount)
     OutlinedButton(
         onClick = {
             // Same cutoff as the Quick Settings tile: only speech after this instant is shown.
@@ -90,5 +98,5 @@ internal fun UtilitiesSettingsPage(state: UiState, viewModel: MainScreenViewMode
             context.startActivity(intent)
         },
         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-    ) { Text("Open recent speech (${state.recentSpeechCount})") }
+    ) { Text(openRecentLabel) }
 }

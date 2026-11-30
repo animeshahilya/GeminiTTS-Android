@@ -35,7 +35,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.DictionaryRule
 import com.animeshahilya.geminitts.data.label
 import java.util.Locale
@@ -55,6 +57,18 @@ fun DictionaryTab(
     var editingRule by remember { mutableStateOf<Pair<DictionaryRule?, DictionaryRule>?>(null) }
     var showTester by rememberSaveable { mutableStateOf(false) }
     var testPhrase by rememberSaveable { mutableStateOf("") }
+
+    val filterLabels = listOf(
+        stringResource(R.string.home_filter_all),
+        stringResource(R.string.home_filter_words),
+        stringResource(R.string.home_filter_single_char)
+    )
+    val testerToggleLabel = if (showTester) stringResource(R.string.home_hide_test) else stringResource(R.string.home_test)
+    val emptyMessage = if (state.rules.isEmpty()) {
+        stringResource(R.string.home_empty_rules)
+    } else {
+        stringResource(R.string.home_no_matching_rules)
+    }
 
     val visible = remember(state.rules, search, filterMode) {
         val q = search.trim().lowercase()
@@ -79,10 +93,10 @@ fun DictionaryTab(
                 Button(
                     onClick = { editingRule = null to DictionaryRule("", "") },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                ) { Text("Add rule") }
-                OutlinedButton(onClick = onImportDic, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Import .dic") }
+                ) { Text(stringResource(R.string.home_add_rule)) }
+                OutlinedButton(onClick = onImportDic, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text(stringResource(R.string.home_import_dic)) }
                 OutlinedButton(onClick = onExportDic, enabled = state.rules.isNotEmpty(), modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-                    Text("Export .dic")
+                    Text(stringResource(R.string.home_export_dic))
                 }
             }
         }
@@ -92,7 +106,7 @@ fun DictionaryTab(
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
-                    label = { Text("Search rules") },
+                    label = { Text(stringResource(R.string.home_search_rules)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -103,7 +117,7 @@ fun DictionaryTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("All", "Words", "Single char").forEachIndexed { idx, label ->
+                    filterLabels.forEachIndexed { idx, label ->
                         FilterChip(
                             selected = filterMode == idx,
                             onClick = { filterMode = idx },
@@ -114,7 +128,7 @@ fun DictionaryTab(
                     TextButton(
                         onClick = { showTester = !showTester },
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    ) { Text(if (showTester) "Hide test" else "Test") }
+                    ) { Text(testerToggleLabel) }
                 }
             }
             if (showTester) {
@@ -123,7 +137,7 @@ fun DictionaryTab(
                         OutlinedTextField(
                             value = testPhrase,
                             onValueChange = { testPhrase = it },
-                            label = { Text("Test dictionary on phrase") },
+                            label = { Text(stringResource(R.string.home_test_dictionary_phrase)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -131,7 +145,11 @@ fun DictionaryTab(
                             val out = remember(testPhrase, state.rules, state.testLocale) {
                                 viewModel.previewTextTransform(testPhrase, useDictionaryOnly = true)
                             }
-                            Text("Result: $out", style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            Text(
+                                stringResource(R.string.home_test_result, out),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            )
                         }
                     }
                 }
@@ -139,13 +157,13 @@ fun DictionaryTab(
         }
 
         item(key = "heading") {
-            SectionTitle("Your pronunciations (${state.rules.size})")
+            SectionTitle(stringResource(R.string.home_your_pronunciations, state.rules.size))
         }
 
         if (visible.isEmpty()) {
             item(key = "empty") {
                 Text(
-                    if (state.rules.isEmpty()) "No pronunciation rules yet. Tap Add rule or import an NVDA .dic file." else "No rules match your filter.",
+                    emptyMessage,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -178,33 +196,37 @@ fun DictionaryTab(
 }
 @Composable
 internal fun RuleRow(rule: DictionaryRule, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val said = rule.replacement.ifEmpty { "nothing" }
+    val said = rule.replacement.ifEmpty { stringResource(R.string.home_nothing) }
     val flags = listOfNotNull(
-        if (rule.isRegex) "regex" else if (rule.wholeWord) null else "substring",
-        if (rule.caseSensitive) "case" else null,
-        if (rule.isCharacter) "single char" else null,
+        if (rule.isRegex) stringResource(R.string.home_flag_regex) else if (rule.wholeWord) null else stringResource(R.string.home_flag_substring),
+        if (rule.caseSensitive) stringResource(R.string.home_flag_case) else null,
+        if (rule.isCharacter) stringResource(R.string.home_flag_single_char) else null,
         rule.language.takeIf { it.isNotEmpty() }
     )
-    val flagSuffix = if (flags.isEmpty()) "" else " (${flags.joinToString(", ")})"
+    val flagSuffix = if (flags.isEmpty()) "" else stringResource(R.string.home_flag_suffix, flags.joinToString(", "))
+    val ruleText = stringResource(R.string.home_rule_display, rule.pattern, said, flagSuffix)
+    val ruleDescription = stringResource(R.string.home_rule_description, rule.pattern, said, flagSuffix)
+    val editDescription = stringResource(R.string.home_edit_rule, rule.pattern)
+    val deleteDescription = stringResource(R.string.home_delete_rule, rule.pattern)
     Row(
         Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            "${rule.pattern} → $said$flagSuffix",
+            ruleText,
             modifier = Modifier.weight(1f).clearAndSetSemantics {
-                contentDescription = "${rule.pattern}, said as $said$flagSuffix"
+                contentDescription = ruleDescription
             }
         )
         TextButton(
             onClick = onEdit,
             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                .semantics { contentDescription = "Edit ${rule.pattern}" }
-        ) { Text("Edit") }
+                .semantics { contentDescription = editDescription }
+        ) { Text(stringResource(R.string.home_edit)) }
         TextButton(
             onClick = onDelete,
             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                .semantics { contentDescription = "Delete ${rule.pattern}" }
-        ) { Text("Delete") }
+                .semantics { contentDescription = deleteDescription }
+        ) { Text(stringResource(R.string.home_delete)) }
     }
 }

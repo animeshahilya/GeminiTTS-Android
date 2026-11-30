@@ -6,7 +6,7 @@
 *   **Reliability**: Engine failures and the sleep timer now always finish the utterance so reading apps don't get stuck. Waveform DSP keeps its timing at extreme rate/pitch pairs, and the audio cache cannot resurrect a clip after "clear".
 *   **Privacy**: The Recent speech tile no longer re-enables capture after you turn it off, and both entry points hide speech recorded before you opened the viewer. Only text about to be spoken is recorded.
 *   **Reading & settings**: OTP/PIN codes attached with `:` or `-`, Indian decimal amounts, lowercase `lakh` shorthand, and restored language tags with underscores are handled correctly. Short words like "Hi." no longer swallow sentence pauses, and pronunciation regexes cannot inject text at zero-width matches. TalkBack announces switches, checkboxes and radio rows once, with their state.
-*   **Screen reader polish**: Dropdowns announce the selected option, voice previews announce speaking/idle state, completed language downloads are announced without reading every progress tick, and the text-processing preview is a live region. Dialog drafts survive rotation, and the Sleep timer summary updates when the timer expires.
+*   **Screen reader polish**: Dropdowns announce the selected option, voice previews announce speaking/idle state, completed language downloads are announced without reading every progress tick, and the text-processing preview is a live region. Dialog drafts survive rotation, and the Sleep timer summary updates when the timer expires. Settings rows are announced as buttons with their state, and the remaining screen copy has moved into string resources so the interface can be translated.
 
 ## 1.1
 

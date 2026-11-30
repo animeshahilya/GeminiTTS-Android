@@ -28,8 +28,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.DictionaryRule
 import com.animeshahilya.geminitts.data.label
 import androidx.compose.runtime.getValue
@@ -53,16 +55,30 @@ internal fun RuleEditorDialog(
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val dialogTitle = if (isEdit) stringResource(R.string.home_edit_pronunciation) else stringResource(R.string.home_add_pronunciation)
+    val allLanguages = stringResource(R.string.home_all_languages)
+    val languageDropdownLabel = stringResource(
+        R.string.home_language_label,
+        if (language.isEmpty()) allLanguages else language
+    )
+    val confirmLabel = if (isEdit) stringResource(R.string.home_save) else stringResource(R.string.home_add)
+    val languageOptionLabels = languages.associate { row ->
+        row.locale.toLanguageTag() to stringResource(
+            R.string.home_language_option,
+            row.locale.label(),
+            row.locale.toLanguageTag()
+        )
+    }
 
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = if (isEdit) "Edit pronunciation" else "Add pronunciation",
+        title = dialogTitle,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = pattern,
                     onValueChange = { pattern = it; error = null },
-                    label = { Text("Word or pattern") },
+                    label = { Text(stringResource(R.string.home_word_or_pattern)) },
                     isError = error != null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -72,7 +88,7 @@ internal fun RuleEditorDialog(
                 OutlinedTextField(
                     value = replacement,
                     onValueChange = { replacement = it; error = null },
-                    label = { Text("Say it as") },
+                    label = { Text(stringResource(R.string.home_say_it_as)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
@@ -84,16 +100,16 @@ internal fun RuleEditorDialog(
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
                 }
-                CheckboxRow("Regular expression", isRegex) { isRegex = it; error = null }
+                CheckboxRow(stringResource(R.string.home_regular_expression), isRegex) { isRegex = it; error = null }
                 if (!isRegex && !isCharacter) {
-                    CheckboxRow("Whole words only", wholeWord) { wholeWord = it }
+                    CheckboxRow(stringResource(R.string.home_whole_words_only), wholeWord) { wholeWord = it }
                 }
-                CheckboxRow("Case sensitive", caseSensitive) { caseSensitive = it }
-                CheckboxRow("Single character / spelling only", isCharacter) { isCharacter = it }
+                CheckboxRow(stringResource(R.string.home_case_sensitive), caseSensitive) { caseSensitive = it }
+                CheckboxRow(stringResource(R.string.home_single_character), isCharacter) { isCharacter = it }
                 DropdownSelector(
-                    label = "Language: ${if (language.isEmpty()) "All languages" else language}",
+                    label = languageDropdownLabel,
                     options = listOf<LanguageRow?>(null) + languages,
-                    itemLabel = { row -> row?.let { "${it.locale.label()} (${it.locale.toLanguageTag()})" } ?: "All languages" },
+                    itemLabel = { row -> row?.let { languageOptionLabels[it.locale.toLanguageTag()] } ?: allLanguages },
                     onSelect = { row -> language = row?.locale?.toLanguageTag().orEmpty() },
                     isSelected = { it?.locale?.toLanguageTag().orEmpty() == language }
                 )
@@ -103,8 +119,8 @@ internal fun RuleEditorDialog(
             Button(onClick = {
                 val err = onSave(DictionaryRule(pattern, replacement, isRegex, wholeWord, caseSensitive, language, isCharacter))
                 if (err == null) onDismiss() else error = err
-            }) { Text(if (isEdit) "Save" else "Add") }
+            }) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_cancel)) } }
     )
 }

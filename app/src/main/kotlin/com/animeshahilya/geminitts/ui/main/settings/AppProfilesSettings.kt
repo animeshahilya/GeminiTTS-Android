@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.AppProfile
@@ -39,19 +40,19 @@ internal fun AppProfilesSettingsPage(state: UiState, viewModel: MainScreenViewMo
     }
 
     Text(
-        "Give TalkBack, book readers or other apps their own speed, pitch, volume, voice, style or text preset.",
+        stringResource(R.string.settings_apps_description),
         style = MaterialTheme.typography.bodySmall
     )
     Button(
         onClick = { viewModel.refreshApps(); showAppPicker = true },
         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-    ) { Text("Add or pick app") }
+    ) { Text(stringResource(R.string.settings_apps_add_or_pick)) }
 
     val configuredEntries = state.appProfiles.keys.map { pkg ->
         state.knownApps.firstOrNull { it.packageName == pkg } ?: AppEntry(pkg, pkg, false)
     }
     if (configuredEntries.isEmpty()) {
-        Text("No per-app overrides yet.", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings_apps_none), style = MaterialTheme.typography.bodySmall)
     }
     configuredEntries.forEach { app ->
         val profile = state.appProfiles[app.packageName]
@@ -68,14 +69,14 @@ internal fun AppProfilesSettingsPage(state: UiState, viewModel: MainScreenViewMo
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text(app.label + if (app.isScreenReader) " (Screen reader)" else "")
-                Text(parts.ifEmpty { "Default settings" }, style = MaterialTheme.typography.bodySmall)
+                Text(app.label + if (app.isScreenReader) stringResource(R.string.settings_screen_reader_suffix) else "")
+                Text(parts.ifEmpty { stringResource(R.string.settings_apps_default) }, style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = { editingApp = app }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Edit") }
+            TextButton(onClick = { editingApp = app }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text(stringResource(R.string.settings_apps_edit)) }
             TextButton(
                 onClick = { viewModel.setAppProfile(AppProfile(app.packageName)) },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-            ) { Text("Remove") }
+            ) { Text(stringResource(R.string.settings_apps_remove)) }
         }
         HorizontalDivider()
     }
