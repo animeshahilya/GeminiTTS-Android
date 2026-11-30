@@ -31,6 +31,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -69,12 +73,21 @@ internal fun AppPickerDialog(apps: List<AppEntry>, onPick: (AppEntry) -> Unit, o
                     }),
                     modifier = Modifier.fillMaxWidth()
                 )
+                val screenReaderSuffix = stringResource(R.string.settings_screen_reader_suffix)
                 LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 320.dp)) {
                     items(filtered, key = { it.packageName }) { entry ->
+                        val rowLabel = entry.label + if (entry.isScreenReader) screenReaderSuffix else ""
                         Column(
-                            Modifier.fillMaxWidth().clickable { onPick(entry) }.padding(vertical = 10.dp)
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onPick(entry) }
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    contentDescription = rowLabel
+                                }
+                                .padding(vertical = 10.dp)
                         ) {
-                            Text(entry.label + if (entry.isScreenReader) stringResource(R.string.settings_screen_reader_suffix) else "")
+                            Text(rowLabel)
                             Text(entry.packageName, style = MaterialTheme.typography.bodySmall)
                         }
                         HorizontalDivider()

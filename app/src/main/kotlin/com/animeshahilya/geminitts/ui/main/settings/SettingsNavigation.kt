@@ -25,7 +25,7 @@ fun SettingsScreen(
     onImportBackup: () -> Unit
 ) {
     when (page) {
-        SettingsPage.HUB -> SettingsHub(state, onNavigate)
+        SettingsPage.HUB -> SettingsHub(state, viewModel, onNavigate)
         SettingsPage.AUDIO -> AudioSettingsPage(state, viewModel)
         SettingsPage.TEXT -> TextSettingsPage(state, viewModel)
         SettingsPage.APPS -> AppProfilesSettingsPage(state, viewModel)

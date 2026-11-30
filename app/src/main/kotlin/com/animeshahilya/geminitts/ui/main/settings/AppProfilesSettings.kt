@@ -32,7 +32,12 @@ import androidx.compose.runtime.setValue
 
 @Composable
 internal fun AppProfilesSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
-    var editingApp by remember { mutableStateOf<AppEntry?>(null) }
+    var editingAppPkg by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingApp = remember(editingAppPkg, state.knownApps) {
+        editingAppPkg?.let { pkg ->
+            state.knownApps.firstOrNull { it.packageName == pkg } ?: AppEntry(pkg, pkg, false)
+        }
+    }
     var showAppPicker by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -72,7 +77,7 @@ internal fun AppProfilesSettingsPage(state: UiState, viewModel: MainScreenViewMo
                 Text(app.label + if (app.isScreenReader) stringResource(R.string.settings_screen_reader_suffix) else "")
                 Text(parts.ifEmpty { stringResource(R.string.settings_apps_default) }, style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = { editingApp = app }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text(stringResource(R.string.settings_apps_edit)) }
+            TextButton(onClick = { editingAppPkg = app.packageName }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text(stringResource(R.string.settings_apps_edit)) }
             TextButton(
                 onClick = { viewModel.setAppProfile(AppProfile(app.packageName)) },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
@@ -84,7 +89,7 @@ internal fun AppProfilesSettingsPage(state: UiState, viewModel: MainScreenViewMo
     if (showAppPicker) {
         AppPickerDialog(
             apps = state.knownApps,
-            onPick = { showAppPicker = false; editingApp = it },
+            onPick = { showAppPicker = false; editingAppPkg = it.packageName },
             onDismiss = { showAppPicker = false }
         )
     }
@@ -95,8 +100,8 @@ internal fun AppProfilesSettingsPage(state: UiState, viewModel: MainScreenViewMo
             initial = state.appProfiles[app.packageName] ?: AppProfile(app.packageName),
             voices = state.voices,
             customStyle = state.customStyle,
-            onSave = { viewModel.setAppProfile(it); editingApp = null },
-            onDismiss = { editingApp = null }
+            onSave = { viewModel.setAppProfile(it); editingAppPkg = null },
+            onDismiss = { editingAppPkg = null }
         )
     }
 }

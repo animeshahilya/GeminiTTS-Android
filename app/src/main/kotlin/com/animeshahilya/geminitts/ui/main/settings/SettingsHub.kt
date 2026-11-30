@@ -3,6 +3,7 @@ package com.animeshahilya.geminitts.ui.main.settings
 import com.animeshahilya.geminitts.ui.main.PreferenceRow
 import com.animeshahilya.geminitts.ui.main.formatFactor
 import com.animeshahilya.geminitts.ui.main.UiState
+import com.animeshahilya.geminitts.ui.main.MainScreenViewModel
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,7 +18,7 @@ import com.animeshahilya.geminitts.data.DigitGroupingMode
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun SettingsHub(state: UiState, onNavigate: (SettingsPage) -> Unit) {
+internal fun SettingsHub(state: UiState, viewModel: MainScreenViewModel, onNavigate: (SettingsPage) -> Unit) {
     val lockLabels = listOfNotNull(
         if (state.lockSpeed) stringResource(R.string.settings_hub_speed_locked) else null,
         if (state.lockPitch) stringResource(R.string.settings_hub_pitch_locked) else null,
@@ -67,10 +68,12 @@ internal fun SettingsHub(state: UiState, onNavigate: (SettingsPage) -> Unit) {
     // Tick while a timer is armed so the hub doesn't keep claiming "armed" after it expires.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(state.sleepStopAtMs) {
-        while (state.sleepStopAtMs > 0L) {
+        while (state.sleepStopAtMs > 0L && now < state.sleepStopAtMs) {
             delay(15_000L)
             now = System.currentTimeMillis()
         }
+        // TtsPrefs expires the timer on its own clock; pull that change into UiState once.
+        if (state.sleepStopAtMs > 0L && now >= state.sleepStopAtMs) viewModel.refreshEngineCheck()
     }
     val sleepSummary = stringResource(
         when {

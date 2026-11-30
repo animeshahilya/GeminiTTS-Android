@@ -34,6 +34,7 @@ import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.texttospeech.VoiceInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +42,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+
+/** If the engine never calls back after a successful speak(), release the UI anyway. */
+private const val UTTERANCE_TIMEOUT_MS = 20_000L
 
 sealed interface ModelStatus {
     data object Checking : ModelStatus
@@ -59,6 +63,7 @@ data class AppEntry(val packageName: String, val label: String, val isScreenRead
 data class UiState(
     val loading: Boolean = true,
     val error: String? = null,
+    val ttsInitFailed: Boolean = false,
     val statusMessage: String? = null,
     val voices: List<VoiceChoice> = emptyList(),
     val selectedVoice: String? = null,
@@ -118,8 +123,16 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     @Volatile private var ttsReady = false
     @Volatile private var pendingTtsAction: Runnable? = null
     @Volatile private var stopGeneration = 0L
+    @Volatile private var latestRequestId = 0L
+    @Volatile private var utteranceTimeout: Job? = null
     private val tts: TextToSpeech = TextToSpeech(application.withTtsAttribution(), { status ->
         ttsReady = status == TextToSpeech.SUCCESS
+        if (!ttsReady) {
+            pendingTtsAction = null
+            activeUtteranceId = null
+            utteranceTimeout?.cancel()
+        }
+        _state.update { it.copy(ttsInitFailed = !ttsReady) }
         refreshEngineCheck()
         if (ttsReady) {
             val action = synchronized(this) { pendingTtsAction.also { pendingTtsAction = null } }
@@ -243,7 +256,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     private suspend fun statusOf(voice: VoiceInfo): ModelStatus {
         if (withContext(Dispatchers.IO) { google.installedVoice(voice.name) } != null) return ModelStatus.Ready
         return try {
-            when (client.checkStatus(voice)) {
+            when (withContext(Dispatchers.IO) { client.checkStatus(voice) }) {
                 FeatureStatus.AVAILABLE -> ModelStatus.Unavailable("downloaded, but Google can't use it yet")
                 FeatureStatus.DOWNLOADABLE -> ModelStatus.NeedsDownload
                 FeatureStatus.DOWNLOADING -> ModelStatus.Downloading(0)
@@ -269,6 +282,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun previewVoice(id: String) {
+        if (_state.value.ttsInitFailed) return
         if (_state.value.previewingVoiceId == id) {
             stop()
             return
@@ -480,7 +494,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     fun setTestLocale(locale: Locale) = _state.update { it.copy(testLocale = locale) }
 
     fun speak(text: String) {
-        if (text.isBlank()) return
+        if (text.isBlank() || _state.value.ttsInitFailed) return
         startedAt = SystemClock.elapsedRealtime()
         firstAudioSeen = false
         _state.update { it.copy(speaking = true, previewingVoiceId = null, firstAudioMs = null, totalMs = null) }
@@ -490,12 +504,17 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private fun speakWhenReady(locale: Locale, voiceName: String?, text: String, utteranceId: String) {
+        val requestId = ++latestRequestId
         val uniqueId = "${utteranceId}_${++utteranceSeq}"
         val isTest = utteranceId == "test"
         val queuedGeneration = stopGeneration
+        // Clear the previous utterance at request time, not when a deferred action finally runs:
+        // a late audio callback from the old utterance must not be timed as the new one.
+        activeUtteranceId = null
+        utteranceTimeout?.cancel()
         val action = Runnable {
-            // A stop that happened while TTS was initialising must cancel this deferred action.
-            if (stopGeneration != queuedGeneration) return@Runnable
+            // A stop or a newer request must cancel this deferred action.
+            if (stopGeneration != queuedGeneration || requestId != latestRequestId) return@Runnable
             activeUtteranceId = uniqueId
             activeIsTest = isTest
             val ttsVoice = voiceName?.let { name ->
@@ -505,8 +524,17 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
             if (ttsVoice != null) tts.voice = ttsVoice
             tts.setSpeechRate(1f)
             tts.setPitch(1f)
-            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, uniqueId) != TextToSpeech.SUCCESS) {
+            // Re-check immediately before the remote call: Stop may have landed during setup.
+            if (stopGeneration != queuedGeneration || requestId != latestRequestId) return@Runnable
+            val started = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, uniqueId)
+            if (started != TextToSpeech.SUCCESS) {
                 finished(uniqueId, false)
+            } else {
+                // A hung engine that never calls back must not leave the UI stuck on "speaking".
+                utteranceTimeout = viewModelScope.launch {
+                    delay(UTTERANCE_TIMEOUT_MS)
+                    finished(uniqueId, false)
+                }
             }
         }
         if (ttsReady) action.run() else pendingTtsAction = action
@@ -514,11 +542,15 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     fun stop() {
         stopGeneration++
+        latestRequestId++
+        utteranceTimeout?.cancel()
         pendingTtsAction = null
         activeUtteranceId = null
         activeIsTest = false
         tts.stop()
-        _state.update { it.copy(speaking = false, previewingVoiceId = null) }
+        _state.update {
+            it.copy(speaking = false, previewingVoiceId = null, firstAudioMs = null, totalMs = null)
+        }
     }
 
     private fun finished(id: String, completed: Boolean) {
@@ -527,6 +559,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
             if (activeUtteranceId != id) return
             activeUtteranceId = null
         }
+        utteranceTimeout?.cancel()
         _state.update {
             it.copy(
                 speaking = false,
@@ -604,27 +637,29 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun readBoundedText(uri: Uri, maxChars: Int = BackupRestore.MAX_IMPORT_CHARS): String {
         val stream = app.contentResolver.openInputStream(uri)?.buffered() ?: error("Could not read selected file.")
-        // Windows Notepad may save as UTF-16; its byte-order mark says which kind.
-        stream.mark(2)
-        val b0 = stream.read()
-        val b1 = stream.read()
-        stream.reset()
-        val charset = when {
-            b0 == 0xFF && b1 == 0xFE -> Charsets.UTF_16LE
-            b0 == 0xFE && b1 == 0xFF -> Charsets.UTF_16BE
-            else -> Charsets.UTF_8
-        }
-        if (charset != Charsets.UTF_8) stream.skip(2)
-        return stream.bufferedReader(charset).use { reader ->
-            val sb = StringBuilder()
-            val buf = CharArray(8192)
-            while (true) {
-                val n = reader.read(buf)
-                if (n <= 0) break
-                if (sb.length + n > maxChars) error("Selected file exceeds 5 MB limit.")
-                sb.append(buf, 0, n)
+        return stream.use { input ->
+            // Windows Notepad may save as UTF-16; its byte-order mark says which kind.
+            input.mark(2)
+            val b0 = input.read()
+            val b1 = input.read()
+            input.reset()
+            val charset = when {
+                b0 == 0xFF && b1 == 0xFE -> Charsets.UTF_16LE
+                b0 == 0xFE && b1 == 0xFF -> Charsets.UTF_16BE
+                else -> Charsets.UTF_8
             }
-            sb.toString()
+            if (charset != Charsets.UTF_8) input.skip(2)
+            input.bufferedReader(charset).use { reader ->
+                val sb = StringBuilder()
+                val buf = CharArray(8192)
+                while (true) {
+                    val n = reader.read(buf)
+                    if (n <= 0) break
+                    if (sb.length + n > maxChars) error("Selected file exceeds 5 MB limit.")
+                    sb.append(buf, 0, n)
+                }
+                sb.toString()
+            }
         }
     }
 

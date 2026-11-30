@@ -44,6 +44,8 @@ import java.util.Locale
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
+private const val NEW_RULE_KEY = "\u0000new"
+
 @Composable
 fun DictionaryTab(
     state: UiState,
@@ -54,7 +56,15 @@ fun DictionaryTab(
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     var filterMode by rememberSaveable { mutableIntStateOf(0) }
-    var editingRule by remember { mutableStateOf<Pair<DictionaryRule?, DictionaryRule>?>(null) }
+    // Store a saveable key, not the data class, so an open editor survives rotation.
+    var editingPattern by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingRule = remember(editingPattern, state.rules) {
+        when (editingPattern) {
+            null -> null
+            NEW_RULE_KEY -> null to DictionaryRule("", "")
+            else -> state.rules.firstOrNull { it.pattern == editingPattern }?.let { it to it }
+        }
+    }
     var showTester by rememberSaveable { mutableStateOf(false) }
     var testPhrase by rememberSaveable { mutableStateOf("") }
 
@@ -91,7 +101,7 @@ fun DictionaryTab(
         item(key = "actions") {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { editingRule = null to DictionaryRule("", "") },
+                    onClick = { editingPattern = NEW_RULE_KEY },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) { Text(stringResource(R.string.home_add_rule)) }
                 OutlinedButton(onClick = onImportDic, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text(stringResource(R.string.home_import_dic)) }
@@ -175,7 +185,7 @@ fun DictionaryTab(
                 Column {
                     RuleRow(
                         rule = rule,
-                        onEdit = { editingRule = rule to rule },
+                        onEdit = { editingPattern = rule.pattern },
                         onDelete = { viewModel.removeRule(rule) }
                     )
                     HorizontalDivider()
@@ -190,7 +200,7 @@ fun DictionaryTab(
             initial = draft,
             languages = state.languages,
             onSave = { updated -> viewModel.saveRule(existing, updated) },
-            onDismiss = { editingRule = null }
+            onDismiss = { editingPattern = null }
         )
     }
 }

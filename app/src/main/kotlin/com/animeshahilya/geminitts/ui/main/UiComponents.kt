@@ -213,10 +213,7 @@ fun <T> DropdownSelector(
                 val selected = isSelected(option)
                 DropdownMenuItem(
                     text = { Text(itemLabel(option)) },
-                    modifier = Modifier.semantics {
-                        role = Role.RadioButton
-                        this.selected = selected
-                    },
+                    modifier = Modifier.semantics { this.selected = selected },
                     onClick = { onSelect(option); open = false }
                 )
             }

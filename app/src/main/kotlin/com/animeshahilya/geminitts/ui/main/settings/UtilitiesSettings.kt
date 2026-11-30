@@ -44,10 +44,11 @@ internal fun UtilitiesSettingsPage(state: UiState, viewModel: MainScreenViewMode
     }
     LaunchedEffect(state.sleepStopAtMs) {
         now = System.currentTimeMillis()
-        while (state.sleepStopAtMs > 0L) {
+        while (state.sleepStopAtMs > 0L && now < state.sleepStopAtMs) {
             delay(15_000L)
             now = System.currentTimeMillis()
         }
+        if (state.sleepStopAtMs > 0L && now >= state.sleepStopAtMs) viewModel.refreshEngineCheck()
     }
 
     SectionTitle(stringResource(R.string.settings_utilities_sleep_title))

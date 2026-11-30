@@ -39,8 +39,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -65,12 +68,19 @@ class RecentSpeechActivity : ComponentActivity() {
     @Volatile private var activeBatchPrefix: String = ""
     private var batchSeq = 0L
     private val speakingState = mutableStateOf(false)
+    private val initFailedState = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(withTtsAttribution(), { status ->
             ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) pendingAction?.also { pendingAction = null }?.invoke()
+            if (ttsReady) {
+                pendingAction?.also { pendingAction = null }?.invoke()
+            } else {
+                pendingAction = null
+                speakingState.value = false
+                initFailedState.value = true
+            }
         }, packageName).apply {
             setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
@@ -127,6 +137,7 @@ class RecentSpeechActivity : ComponentActivity() {
         var selected by remember { mutableStateOf<RecentSpeech.Item?>(null) }
         var spellNotice by remember { mutableStateOf<String?>(null) }
         val isSpeaking by speakingState
+        val initFailed by initFailedState
 
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
             val lockedNow = checkLocked()
@@ -162,6 +173,10 @@ class RecentSpeechActivity : ComponentActivity() {
                                     Modifier
                                         .fillMaxWidth()
                                         .clickable { selected = item; spellNotice = null }
+                                        .semantics(mergeDescendants = true) {
+                                            role = Role.Button
+                                            contentDescription = "${shorten(item.text)}, $rel"
+                                        }
                                         .padding(vertical = 10.dp)
                                 ) {
                                     Text(shorten(item.text), style = MaterialTheme.typography.bodyMedium)
@@ -187,13 +202,29 @@ class RecentSpeechActivity : ComponentActivity() {
                 title = { Text(shorten(item.text), modifier = Modifier.semantics { heading() }) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { runWhenReady { speak(item.text, 1f) } }, modifier = Modifier.fillMaxWidth()) {
+                        if (initFailed) {
+                            Text(
+                                stringResource(R.string.recent_speech_tts_unavailable),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        Button(
+                            onClick = { runWhenReady { speak(item.text, 1f) } },
+                            enabled = !initFailed,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Text(stringResource(R.string.recent_speech_say_again))
                         }
-                        OutlinedButton(onClick = { runWhenReady { speak(item.text, 0.6f) } }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { runWhenReady { speak(item.text, 0.6f) } },
+                            enabled = !initFailed,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Text(stringResource(R.string.recent_speech_say_slowly))
                         }
                         OutlinedButton(
+                            enabled = !initFailed,
                             onClick = {
                                 val truncated = spellWhenReady(item.text, prefs)
                                 spellNotice = if (truncated) spellTruncatedNotice else null
