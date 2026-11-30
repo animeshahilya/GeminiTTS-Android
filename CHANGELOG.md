@@ -3,6 +3,9 @@
 ## Unreleased
 
 *   **Interface**: Split the crowded home and settings screens into one file per tab and settings section. Navigation titles and shared slider descriptions now live in string resources, and the expandable test panel is announced as a button to TalkBack.
+*   **Reliability**: Engine failures and the sleep timer now always finish the utterance so reading apps don't get stuck. Waveform DSP keeps its timing at extreme rate/pitch pairs, and the audio cache cannot resurrect a clip after "clear".
+*   **Privacy**: The Recent speech tile no longer re-enables capture after you turn it off, and both entry points hide speech recorded before you opened the viewer. Only text about to be spoken is recorded.
+*   **Reading & settings**: OTP/PIN codes attached with `:` or `-`, Indian decimal amounts, lowercase `lakh` shorthand, and restored language tags with underscores are handled correctly. Short words like "Hi." no longer swallow sentence pauses, and pronunciation regexes cannot inject text at zero-width matches. TalkBack announces switches, checkboxes and radio rows once, with their state.
 
 ## 1.1
 

@@ -40,7 +40,10 @@ class PcmProcessor(
     /** Starts the callback once; later calls are ignored. */
     fun start(sampleRate: Int, channels: Int) {
         if (started) return
-        callback.start(sampleRate, AudioFormat.ENCODING_PCM_16BIT, channels)
+        // A failed start leaves the callback without a playback item; emitting after it would
+        // produce an illegal state transition. Let the service report one terminal error instead.
+        val status = callback.start(sampleRate, AudioFormat.ENCODING_PCM_16BIT, channels)
+        if (status != 0) throw IllegalStateException("SynthesisCallback.start failed: $status")
         sampleRateHz = sampleRate
         channelCount = channels
         frameBytes = channels * 2

@@ -233,8 +233,9 @@ class RecentSpeechActivity : ComponentActivity() {
         activeBatchPrefix = prefix
         speakingState.value = true
         engine.setSpeechRate(rate)
-        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "${prefix}speech")
+        val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "${prefix}speech")
         engine.setSpeechRate(1f)
+        if (result != TextToSpeech.SUCCESS) speakingState.value = false
     }
 
     private fun spellWhenReady(text: String, prefs: TtsPrefs): Boolean {
@@ -271,10 +272,14 @@ class RecentSpeechActivity : ComponentActivity() {
         for (i in tokens.indices) {
             val token = tokens[i]
             val id = if (i == tokens.lastIndex) "${prefix}spell_last" else "${prefix}spell"
-            if (token.isBlank()) {
+            val result = if (token.isBlank()) {
                 engine.playSilentUtterance(250L, TextToSpeech.QUEUE_ADD, id)
             } else {
                 engine.speak(token, TextToSpeech.QUEUE_ADD, null, id)
+            }
+            if (result != TextToSpeech.SUCCESS) {
+                speakingState.value = false
+                break
             }
         }
     }

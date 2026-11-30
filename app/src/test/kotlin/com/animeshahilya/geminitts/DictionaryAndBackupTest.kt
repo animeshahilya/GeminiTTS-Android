@@ -4,9 +4,11 @@ import com.animeshahilya.geminitts.data.BackupRestore
 import com.animeshahilya.geminitts.data.Dictionary
 import com.animeshahilya.geminitts.data.DictionaryRule
 import com.animeshahilya.geminitts.data.JsonCodec
+import com.animeshahilya.geminitts.data.LanguageOverride
 import com.animeshahilya.geminitts.data.RecentSpeech
 import com.animeshahilya.geminitts.data.SafeRegex
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -22,6 +24,23 @@ class DictionaryAndBackupTest {
         assertNotNull(SafeRegex.validate("\\w*\\w*\\w*!"))
         assertNull(SafeRegex.validate("(\\d+)k"))
         assertNull(SafeRegex.validate("colou?r"))
+        // Empty matches inside non-empty input used to bypass the probe against "".
+        assertNotNull(SafeRegex.validate("\\b"))
+        assertNotNull(SafeRegex.validate("(?=OTP)"))
+        assertNotNull(SafeRegex.validate("a{0}"))
+        assertNull(SafeRegex.validate("\\bOTP\\b"))
+    }
+
+    @Test fun backupNormalisesLanguageTagsAndEscapesSurrogates() {
+        val overrides = LanguageOverride.parseMap(
+            listOf(mapOf("localeTag" to "en_US", "voiceId" to "star04"))
+        )
+        assertEquals("en-US", overrides.keys.first())
+        assertEquals("star04", overrides.values.first().voiceId)
+
+        val json = JsonCodec.stringify(mapOf("rule" to "a\uD800b"))
+        assertFalse(json.contains("\uD800"))
+        assertTrue(json.contains("\\ud800"))
     }
 
     @Test fun singleCharacterAndLanguageScopedRules() {

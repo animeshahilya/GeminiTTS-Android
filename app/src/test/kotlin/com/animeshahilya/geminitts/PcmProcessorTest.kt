@@ -107,6 +107,23 @@ class PcmProcessorTest {
         }
     }
 
+    @Test fun extremeRatePitchPairsKeepDuration() {
+        for ((speed, pitch) in listOf(3f to 0.25f, 2f to 0.25f, 0.25f to 2f)) {
+            val ratio = run(speed, 3000, pitch).bytes / 48_000f
+            // Sonic time-stretches by speed/pitch, then the resampler restores pitch; net duration is 1/speed.
+            val expected = 1f / speed
+            assertTrue("speed=$speed pitch=$pitch ratio=$ratio", ratio in expected * 0.97f..expected * 1.03f)
+        }
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun failedStartDoesNotContinue() {
+        val cb = object : SynthesisCallback by FakeCallback() {
+            override fun start(sampleRateInHz: Int, audioFormat: Int, channelCount: Int) = -1
+        }
+        PcmProcessor(cb, { false }).start(24_000, 1)
+    }
+
     @Test fun shortWordAtHighSpeedIsNotLost() {
         // 50 ms never fills the 250 ms reserve; finish() must still play it.
         val cb = FakeCallback()

@@ -190,7 +190,7 @@ class PlatformSynth(context: Context) {
             currentVoice = voice
             currentLanguage = null
         } else if (voice == null && language != currentLanguage) {
-            engine.setLanguage(language)
+            if (engine.setLanguage(language) != TextToSpeech.SUCCESS) return null
             currentVoice = null
             currentLanguage = language
         }

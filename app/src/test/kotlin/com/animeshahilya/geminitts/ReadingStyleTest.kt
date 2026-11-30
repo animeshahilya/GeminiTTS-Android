@@ -36,6 +36,10 @@ class ReadingStyleTest {
         )
     }
 
+    @Test fun shortCapitalisedWordsAreNotAbbreviations() {
+        assertEquals(listOf("Hi." to 300, "Next." to 0), split("Hi. Next."))
+    }
+
     @Test fun numbersAndOtherScripts() {
         assertEquals(listOf("Version 2.5 is out." to 300, "Try it." to 0), split("Version 2.5 is out. Try it."))
         assertEquals(listOf("यह पहला है।" to 300, "यह दूसरा है।" to 0), split("यह पहला है। यह दूसरा है।"))

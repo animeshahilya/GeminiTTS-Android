@@ -129,14 +129,14 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                 }
             }
             override fun onDone(id: String?) {
-                if (id == activeUtteranceId) finished(activeIsTest)
+                if (id != null && id == activeUtteranceId) finished(activeIsTest)
             }
             @Deprecated("Deprecated in Java")
             override fun onError(id: String?) {
-                if (id == activeUtteranceId) finished(false)
+                if (id != null && id == activeUtteranceId) finished(false)
             }
             override fun onStop(id: String?, interrupted: Boolean) {
-                if (id == activeUtteranceId) finished(false)
+                if (id != null && id == activeUtteranceId) finished(false)
             }
         })
     }
@@ -419,6 +419,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                 testLocale = current.testLocale,
                 isDefaultEngine = current.isDefaultEngine,
                 speaking = current.speaking,
+                previewingVoiceId = current.previewingVoiceId,
                 firstAudioMs = current.firstAudioMs,
                 totalMs = current.totalMs,
                 cachedPhrases = current.cachedPhrases,

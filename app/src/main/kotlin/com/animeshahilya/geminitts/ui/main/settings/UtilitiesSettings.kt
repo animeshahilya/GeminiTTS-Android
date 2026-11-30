@@ -83,7 +83,12 @@ internal fun UtilitiesSettingsPage(state: UiState, viewModel: MainScreenViewMode
         viewModel::setRecentSpeechEnabled
     )
     OutlinedButton(
-        onClick = { context.startActivity(Intent(context, RecentSpeechActivity::class.java)) },
+        onClick = {
+            // Same cutoff as the Quick Settings tile: only speech after this instant is shown.
+            val intent = Intent(context, RecentSpeechActivity::class.java)
+                .putExtra(RecentSpeechActivity.EXTRA_OPENED_AT_MS, System.currentTimeMillis())
+            context.startActivity(intent)
+        },
         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
     ) { Text("Open recent speech (${state.recentSpeechCount})") }
 }

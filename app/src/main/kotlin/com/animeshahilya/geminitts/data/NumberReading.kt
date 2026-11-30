@@ -13,7 +13,9 @@ object NumberReading {
         """(?iu)(?<![\p{L}\p{M}])(otp|one[- ]time|pin|passcode|password|code|cvv|cvv2|pnr|token|txn|transaction|ref|reference|a/c|acct|account|card|id|serial|auth|2fa|iban|swift|verification|verify|код|кода|коду|кодом|пин|пароль|пароля|карта|карты|ओटीपी|कोड|पिन|पासवर्ड|खाता)(?![\p{L}\p{M}])"""
     )
     private val CODE_RUN = Regex(
-        """(?<![\p{L}\d.,:/$€£¥₹+\-])([Xx*•]{2,}[ -]?)?(\d{2,}(?:[ -]\d{2,})*)(?![\d.,:%/]?\d)(?![\p{L}%])"""
+        // Allow ':'/'-' straight after a keyword ("OTP:482910") but never after a digit,
+        // which keeps hyphenated dates and phone prefixes out of the digit splitter.
+        """(?<![\p{L}\d.,/$€£¥₹+])(?<!\d[\-:])([Xx*•]{2,}[ -]?)?(\d{2,}(?:[ -]\d{2,})*)(?![\d.,:%/]?\d)(?![\p{L}%])"""
     )
     private val DATE_HYPHEN = Regex("""(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-\d{4})""")
     private val MONEY_BEFORE = Regex("""(?iu)(?:[$€£¥₹]|(?<![\p{L}\p{M}])(?:rs\.?|re\.?|रु\.?|inr|usd|eur|gbp|jpy))\s*$""")
@@ -21,9 +23,9 @@ object NumberReading {
 
     private val LEADING_ZERO = Regex("""(?<![\p{L}\d.,:/+\-])(0\d+)(?![\d.,:/\-])""")
 
-    private val INDIAN_COMMAS = Regex("""\b(\d{1,2}(?:,\d{2})+),(\d{3})\b""")
+    private val INDIAN_COMMAS = Regex("""\b(\d{1,2}(?:,\d{2})+),(\d{3})(?:\.\d+)?\b""")
     private val INDIAN_CURRENCY = Regex("""(?i)(?:₹\s*|\b(?:Rs\.?|Re\.?|INR)\s*)([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)(?:\s*(k|l|lac|lakhs?|cr|crores?))?\b(?:\s*(?:/-|/=|--))?""")
-    private val SHORTHAND_LAKH = Regex("""\b(\d+(?:\.\d+)?)\s*(?:L|(?i:lac|lakhs?))\b""")
+    private val SHORTHAND_LAKH = Regex("""\b(\d+(?:\.\d+)?)\s*(?:l|lac|lakhs?)\b""", RegexOption.IGNORE_CASE)
     private val SHORTHAND_CRORE = Regex("""(?i)\b(\d+(?:\.\d+)?)\s*(?:cr|crore|crores)\b""")
 
     private val DIGIT_RUN = Regex("""(?<![\p{L}\d.,:/+$€£¥₹\-])\d+(?![\d.,:/\-]|(?:st|nd|rd|th)\b)""", RegexOption.IGNORE_CASE)
@@ -131,7 +133,10 @@ object NumberReading {
     }
 
     private fun indianCommaWords(grouped: String, devanagari: Boolean): String {
-        val parts = grouped.split(',')
+        val dot = grouped.indexOf('.')
+        val body = if (dot >= 0) grouped.substring(0, dot) else grouped
+        val fraction = if (dot >= 0) grouped.substring(dot + 1) else ""
+        val parts = body.split(',')
         val kharabWord = if (devanagari) "खरब" else "kharab"
         val arabWord = if (devanagari) "अरब" else "arab"
         val croreWord = if (devanagari) "करोड़" else "crore"
@@ -154,7 +159,8 @@ object NumberReading {
             }
             out += if (label.isEmpty()) n.toString() else "$n $label"
         }
-        return if (out.isEmpty()) "0" else out.joinToString(" ")
+        val base = if (out.isEmpty()) "0" else out.joinToString(" ")
+        return if (fraction.isEmpty()) base else "$base point ${fraction.toCharArray().joinToString(" ")}"
     }
 
     private fun isMoney(text: CharSequence, start: Int, end: Int): Boolean {

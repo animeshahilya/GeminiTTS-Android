@@ -3,6 +3,8 @@ package com.animeshahilya.geminitts.data
 import android.text.Spanned
 import android.text.style.TtsSpan
 
+private val TITLES = setOf("Dr", "Mr", "Mrs", "Ms", "St", "Sr", "Jr", "Prof", "Gen", "Rev", "Hon", "Inc", "Ltd", "Co", "No")
+
 /**
  * How text is read, on top of what the app asks for: a speed and pitch factor (multiplied with the
  * caller's rate and pitch) and extra silence after sentences and paragraphs. One style applies to
@@ -181,8 +183,9 @@ private fun isAbbreviation(piece: CharSequence): Boolean {
     }
     val wordLen = wordEnd - wordStart
     if (wordLen <= 0) return false
-    // "Dr", "Mrs", "St" (short and capitalised) or dotted ones like "e.g", "U.S".
-    if (wordLen in 1..3 && piece[wordStart].isUpperCase()) return true
+    // Only known short titles count as abbreviations; "Hi. Next." is two sentences.
+    if (wordLen in 1..4 && piece[wordStart].isUpperCase() &&
+        piece.subSequence(wordStart, wordEnd).toString() in TITLES) return true
     for (i in wordStart until wordEnd) {
         if (piece[i] == '.') return true
     }

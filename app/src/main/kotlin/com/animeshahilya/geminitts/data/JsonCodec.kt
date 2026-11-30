@@ -90,7 +90,8 @@ object JsonCodec {
                 '\n' -> out.append("\\n")
                 '\r' -> out.append("\\r")
                 '\t' -> out.append("\\t")
-                else -> if (ch.code < 0x20) {
+                else -> if (ch.code < 0x20 || ch.isHighSurrogate() || ch.isLowSurrogate()) {
+                    // Unpaired surrogates would be replaced with '?' when the backup is written as UTF-8.
                     out.append("\\u%04x".format(ch.code))
                 } else {
                     out.append(ch)

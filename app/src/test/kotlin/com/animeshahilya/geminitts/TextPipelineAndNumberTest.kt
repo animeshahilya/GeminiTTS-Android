@@ -58,6 +58,21 @@ class TextPipelineAndNumberTest {
         assertEquals("Order 12, 34, 56, 78", TextPipeline.process("Order 12345678", opts, emptyDict).toString())
     }
 
+    @Test fun codesAfterSeparatorsAndIndianDecimals() {
+        val opts = TextOptions(
+            readCodesDigits = true,
+            indianNumbering = true,
+            digitGrouping = DigitGroupingMode.OFF
+        )
+        assertEquals("Your OTP:4 8 2 9 1 0", TextPipeline.process("Your OTP:482910", opts, emptyDict).toString())
+        assertEquals("PIN-1 2 3 4", TextPipeline.process("PIN-1234", opts, emptyDict).toString())
+        // Hyphenated dates and phone prefixes must stay intact.
+        assertEquals("Date 01-02-2025", TextPipeline.process("Date 01-02-2025", opts, emptyDict).toString())
+        assertEquals("Call +919876543210", TextPipeline.process("Call +919876543210", opts, emptyDict).toString())
+        assertEquals("1 lakh point 5 0 rupees", TextPipeline.process("₹1,00,000.50", opts, emptyDict).toString())
+        assertEquals("5 lakh", TextPipeline.process("5l", opts, emptyDict).toString())
+    }
+
     @Test fun collapsesRepeatedEmojisAndSilencesSymbolsSafely() {
         val opts = TextOptions(collapseRepeats = true, silenceSymbols = true)
         assertEquals("Haha 😂, 4", TextPipeline.process("Haha 😂😂😂😂", opts, emptyDict).toString())

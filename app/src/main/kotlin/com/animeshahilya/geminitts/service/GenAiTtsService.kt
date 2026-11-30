@@ -126,18 +126,32 @@ class GenAiTtsService : TextToSpeechService() {
         }
 
     override fun onIsValidVoiceName(voiceName: String?): Int =
-        if (prefs.voices.any { it.name == voiceName }) TextToSpeech.SUCCESS else TextToSpeech.ERROR
+        if (prefs.enabledVoices().any { it.name == voiceName }) TextToSpeech.SUCCESS else TextToSpeech.ERROR
 
     override fun onLoadVoice(voiceName: String?): Int = onIsValidVoiceName(voiceName)
 
-    override fun onGetDefaultVoiceNameFor(lang: String?, country: String?, variant: String?): String? =
-        prefs.voiceFor(lang, country)?.name
+    override fun onGetDefaultVoiceNameFor(lang: String?, country: String?, variant: String?): String? {
+        val visible = prefs.enabledVoices()
+        return prefs.voiceFor(lang, country)?.takeIf { it.name in visible.map { v -> v.name } }?.name
+            ?: visible.firstOrNull()?.name
+    }
 
     override fun onStop() {
         synchronized(stopLock) {
             generation.incrementAndGet()
             synth.stop()
         }
+    }
+
+    /**
+     * Android dispatches onError only from done(): error() alone just stores the status code.
+     * Finish the callback so a rejected utterance cannot wedge the caller's queue, but keep
+     * the platform-stop rule: a stopped request must not produce a terminal callback.
+     */
+    private fun fail(callback: SynthesisCallback, cancelled: () -> Boolean, code: Int = TextToSpeech.ERROR_SYNTHESIS) {
+        if (cancelled()) return
+        callback.error(code)
+        if (!callback.hasFinished()) callback.done()
     }
 
     override fun onTrimMemory(level: Int) {
@@ -155,11 +169,10 @@ class GenAiTtsService : TextToSpeechService() {
         val caller = CallerTracker.callerPackage(this, request.callerUid)
         if (caller != null) {
             if (prefs.isSleepStopped() && !CallerTracker.isSpokenAccessibilityService(this, caller)) {
-                callback.error(TextToSpeech.ERROR_SERVICE)
+                fail(callback, cancelled, TextToSpeech.ERROR_SERVICE)
                 return
             }
             prefs.noteSeenApp(caller)
-            RecentSpeech.record(prefs, request.charSequenceText)
         }
 
         val appProfile = caller?.let { prefs.appProfiles[it] }
@@ -233,6 +246,8 @@ class GenAiTtsService : TextToSpeechService() {
             )
         } else null
         if (cancelled()) return
+        // Record only utterances that are about to be spoken, after cleanup and cancellation.
+        if (caller != null) RecentSpeech.record(prefs, text)
         val cachedClip = key?.let { cache.get(it) }
         val out = PcmProcessor(
             callback = callback,
@@ -267,12 +282,12 @@ class GenAiTtsService : TextToSpeechService() {
                 synth.forget()
                 result = speak(pieces, null, language, out, cancelled, null)
             }
-            if (result == PlatformSynth.Result.FAILED) callback.error()
+            if (result == PlatformSynth.Result.FAILED) fail(callback, cancelled)
         } catch (_: InterruptedIOException) {
             // Stopped by the caller.
         } catch (e: Exception) {
             Log.e(TAG, "Synthesis failed", e)
-            callback.error()
+            fail(callback, cancelled)
         } finally {
             if (wakeLock.isHeld) wakeLock.release()
             runCatching { Process.setThreadPriority(prevPriority) }

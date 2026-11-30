@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -105,10 +106,15 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
                                 onClick = { viewModel.selectVoice(voice.id) },
                                 role = Role.RadioButton
                             )
+                            .semantics(mergeDescendants = true) {}
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(selected = voice.id == state.selectedVoice, onClick = null)
+                        RadioButton(
+                            selected = voice.id == state.selectedVoice,
+                            onClick = null,
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
                         Spacer(Modifier.width(12.dp))
                         Text(desc)
                     }

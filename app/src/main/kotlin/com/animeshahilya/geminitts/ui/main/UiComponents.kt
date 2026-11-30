@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -121,6 +122,7 @@ fun SwitchRow(title: String, summary: String, checked: Boolean, onChange: (Boole
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
             .toggleable(value = checked, onValueChange = onChange, role = Role.Switch)
+            .semantics(mergeDescendants = true) { stateDescription = if (checked) "On" else "Off" }
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -129,7 +131,7 @@ fun SwitchRow(title: String, summary: String, checked: Boolean, onChange: (Boole
             Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics {})
     }
 }
 
@@ -139,10 +141,11 @@ fun CheckboxRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
-            .toggleable(value = checked, onValueChange = onChange, role = Role.Checkbox),
+            .toggleable(value = checked, onValueChange = onChange, role = Role.Checkbox)
+            .semantics(mergeDescendants = true) { stateDescription = if (checked) "Checked" else "Not checked" },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics {})
         Spacer(Modifier.width(8.dp))
         Text(label)
     }
@@ -169,10 +172,11 @@ fun <T> RadioOptionGroup(
                         onClick = { onSelect(item) },
                         role = Role.RadioButton
                     )
+                    .semantics(mergeDescendants = true) {}
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                RadioButton(selected = selected, onClick = null)
+                RadioButton(selected = selected, onClick = null, modifier = Modifier.clearAndSetSemantics {})
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(label(item))

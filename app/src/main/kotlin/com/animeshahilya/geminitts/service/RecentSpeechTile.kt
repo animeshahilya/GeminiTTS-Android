@@ -29,7 +29,7 @@ class RecentSpeechTile : TileService() {
     }
 
     override fun onClick() {
-        TtsPrefs(this).recentSpeechEnabled = true
+        // Do not re-arm capture here: turning it off in Settings must stay off until the tile is re-added.
         val intent = Intent(this, RecentSpeechActivity::class.java)
             .putExtra(RecentSpeechActivity.EXTRA_OPENED_AT_MS, System.currentTimeMillis())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

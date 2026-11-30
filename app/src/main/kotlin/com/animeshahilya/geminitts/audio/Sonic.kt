@@ -38,6 +38,8 @@ class Sonic(
     private var prevPeriod: Int = 0
     private var prevMinDiff: Int = 0
     private var remainingInputToCopy: Int = 0
+    // Carry the fractional part of skipped periods so long utterances keep their duration.
+    private var skipRemainder: Float = 0f
 
     fun samplesAvailable(): Int = numOutputSamples
 
@@ -247,7 +249,9 @@ class Sonic(
         // and copy the rest straight through. (The branches were swapped, which skipped past the input.)
         val newSamples: Int
         if (speed >= 2.0f) {
-            newSamples = (period / (speed - 1.0f)).toInt()
+            val exact = period / (speed - 1.0f) + skipRemainder
+            newSamples = exact.toInt()
+            skipRemainder = exact - newSamples
         } else {
             newSamples = period
             remainingInputToCopy = ((period * (2.0f - speed)) / (speed - 1.0f)).toInt()
@@ -400,6 +404,7 @@ class Sonic(
         }
         numInputSamples = 0
         remainingInputToCopy = 0
+        skipRemainder = 0f
     }
 
     /**

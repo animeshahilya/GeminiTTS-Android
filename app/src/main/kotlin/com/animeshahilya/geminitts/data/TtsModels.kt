@@ -126,11 +126,11 @@ data class LanguageOverride(
     companion object {
         fun parseMap(items: List<*>): Map<String, LanguageOverride> =
             LinkedHashMap<String, LanguageOverride>().apply {
-                for (ov in items.mapObjects(::fromMap)) put(ov.localeTag, ov)
+                for (ov in items.mapObjects(::fromMap)) put(ov.localeTag.replace('_', '-'), ov)
             }
 
         fun fromMap(map: Map<String, Any?>): LanguageOverride? {
-            val tag = map.str("localeTag", "").trim()
+            val tag = map.str("localeTag", "").trim().replace('_', '-')
             if (tag.isEmpty()) return null
             return LanguageOverride(
                 localeTag = tag,

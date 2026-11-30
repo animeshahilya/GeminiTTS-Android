@@ -20,6 +20,10 @@ class AudioCache private constructor(context: Context) {
     private val dir = File(context.createDeviceProtectedStorageContext().cacheDir, "pcm").apply { mkdirs() }
     private val io = Executors.newSingleThreadExecutor()
 
+    // A clear() invalidates any disk read already in flight; otherwise stale PCM could repopulate RAM.
+    @Volatile private var clearing = false
+    @Volatile private var clearGeneration = 0
+
     private val memory = object : LruCache<String, Clip>(MAX_MEMORY_BYTES) {
         override fun sizeOf(key: String, value: Clip) = value.pcm.size
     }
@@ -43,18 +47,27 @@ class AudioCache private constructor(context: Context) {
 
     fun get(key: String): Clip? {
         memory.get(key)?.let { return it }
+        if (clearing) return null
+        val generation = clearGeneration
         val file = File(dir, key)
-        if (!file.isFile) return null
+        if (!file.isFile || file.length() > 8L + MAX_ENTRY_BYTES) {
+            if (file.isFile) file.delete()
+            return null
+        }
         return try {
             val clip = DataInputStream(file.inputStream().buffered()).use { input ->
                 val rate = input.readInt()
                 val channels = input.readInt()
                 val pcm = input.readBytes()
-                if (rate !in 8_000..192_000 || channels !in 1..2 || pcm.isEmpty() || pcm.size > MAX_ENTRY_BYTES) {
+                if (rate !in 8_000..192_000 || channels !in 1..2 || pcm.isEmpty() ||
+                    pcm.size > MAX_ENTRY_BYTES || pcm.size % (channels * 2) != 0
+                ) {
                     return@use null
                 }
                 Clip(rate, channels, pcm)
             }
+            // A concurrent clear() may have deleted the file and evicted memory while we read.
+            if (clearing || clearGeneration != generation) return null
             if (clip == null) {
                 file.delete()
                 return null
@@ -70,7 +83,7 @@ class AudioCache private constructor(context: Context) {
     }
 
     fun put(key: String, clip: Clip) {
-        if (clip.pcm.isEmpty() || clip.pcm.size > MAX_ENTRY_BYTES) return
+        if (clearing || clip.pcm.isEmpty() || clip.pcm.size > MAX_ENTRY_BYTES) return
         memory.put(key, clip)
         io.execute {
             val tmp = File(dir, "$key.tmp")
@@ -109,8 +122,17 @@ class AudioCache private constructor(context: Context) {
     }
 
     fun clear() {
+        clearGeneration++
+        val generation = clearGeneration
+        clearing = true
         memory.evictAll()
-        io.execute { dir.listFiles()?.forEach { it.delete() } }
+        io.execute {
+            try {
+                dir.listFiles()?.forEach { it.delete() }
+            } finally {
+                if (clearGeneration == generation) clearing = false
+            }
+        }
     }
 
     fun trimMemory() = memory.evictAll()
