@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
@@ -42,14 +43,14 @@ internal fun RuleEditorDialog(
     onSave: (DictionaryRule) -> String?,
     onDismiss: () -> Unit
 ) {
-    var pattern by remember { mutableStateOf(initial.pattern) }
-    var replacement by remember { mutableStateOf(initial.replacement) }
-    var isRegex by remember { mutableStateOf(initial.isRegex) }
-    var wholeWord by remember { mutableStateOf(initial.wholeWord) }
-    var caseSensitive by remember { mutableStateOf(initial.caseSensitive) }
-    var isCharacter by remember { mutableStateOf(initial.isCharacter) }
-    var language by remember { mutableStateOf(initial.language) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var pattern by rememberSaveable { mutableStateOf(initial.pattern) }
+    var replacement by rememberSaveable { mutableStateOf(initial.replacement) }
+    var isRegex by rememberSaveable { mutableStateOf(initial.isRegex) }
+    var wholeWord by rememberSaveable { mutableStateOf(initial.wholeWord) }
+    var caseSensitive by rememberSaveable { mutableStateOf(initial.caseSensitive) }
+    var isCharacter by rememberSaveable { mutableStateOf(initial.isCharacter) }
+    var language by rememberSaveable { mutableStateOf(initial.language) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -93,7 +94,8 @@ internal fun RuleEditorDialog(
                     label = "Language: ${if (language.isEmpty()) "All languages" else language}",
                     options = listOf<LanguageRow?>(null) + languages,
                     itemLabel = { row -> row?.let { "${it.locale.label()} (${it.locale.toLanguageTag()})" } ?: "All languages" },
-                    onSelect = { row -> language = row?.locale?.toLanguageTag().orEmpty() }
+                    onSelect = { row -> language = row?.locale?.toLanguageTag().orEmpty() },
+                    isSelected = { it?.locale?.toLanguageTag().orEmpty() == language }
                 )
             }
         },

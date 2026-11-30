@@ -123,6 +123,7 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                             .semantics {
                                 contentDescription = if (isPreviewing) "Stop preview of ${voice.id}" else "Preview ${voice.id}"
+                                stateDescription = if (isPreviewing) "Speaking" else "Idle"
                             }
                     ) {
                         Text(if (isPreviewing) "Stop" else "Preview")
@@ -198,7 +199,8 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
                             label = "Language: ${state.testLocale.label()}",
                             options = state.languages,
                             itemLabel = { it.locale.label() },
-                            onSelect = { viewModel.setTestLocale(it.locale) }
+                            onSelect = { viewModel.setTestLocale(it.locale) },
+                            isSelected = { it.locale == state.testLocale }
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -26,9 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.animeshahilya.geminitts.data.LanguageOverride
@@ -39,7 +42,7 @@ import androidx.compose.runtime.setValue
 
 @Composable
 fun LanguagesTab(state: UiState, viewModel: MainScreenViewModel) {
-    var editingLocale by remember { mutableStateOf<Locale?>(null) }
+    var editingLocale by rememberSaveable { mutableStateOf<Locale?>(null) }
 
     SectionTitle("Languages")
     Text(
@@ -75,7 +78,13 @@ fun LanguagesTab(state: UiState, viewModel: MainScreenViewModel) {
             Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("$name: $status$overrideSummary", modifier = Modifier.weight(1f))
+            Text(
+                "$name: $status$overrideSummary",
+                // Announce finished downloads/errors, but don't read out every progress tick.
+                modifier = Modifier.weight(1f).let {
+                    if (row.status is ModelStatus.Downloading) it else it.semantics { liveRegion = LiveRegionMode.Polite }
+                }
+            )
             if (row.status == ModelStatus.NeedsDownload) {
                 TextButton(
                     onClick = { viewModel.download(row.locale) },
@@ -109,11 +118,11 @@ internal fun LanguageOverrideDialog(
     onSave: (LanguageOverride) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var voiceId by remember { mutableStateOf(initial.voiceId) }
-    var speed by remember { mutableFloatStateOf(initial.speed) }
-    var pitch by remember { mutableFloatStateOf(initial.pitch) }
-    var volume by remember { mutableFloatStateOf(initial.volume) }
-    var enabled by remember { mutableStateOf(initial.enabled) }
+    var voiceId by rememberSaveable { mutableStateOf(initial.voiceId) }
+    var speed by rememberSaveable { mutableFloatStateOf(initial.speed) }
+    var pitch by rememberSaveable { mutableFloatStateOf(initial.pitch) }
+    var volume by rememberSaveable { mutableFloatStateOf(initial.volume) }
+    var enabled by rememberSaveable { mutableStateOf(initial.enabled) }
 
     AppAlertDialog(
         onDismissRequest = onDismiss,
@@ -124,7 +133,8 @@ internal fun LanguageOverrideDialog(
                     label = "Voice: ${voiceId ?: "Global default"}",
                     options = listOf<VoiceChoice?>(null) + voices,
                     itemLabel = { it?.let { v -> describeVoice(v.id, v.gender) } ?: "Global default" },
-                    onSelect = { voiceId = it?.id }
+                    onSelect = { voiceId = it?.id },
+                    isSelected = { it?.id == voiceId }
                 )
                 OverrideSliders(
                     prefix = "Language",

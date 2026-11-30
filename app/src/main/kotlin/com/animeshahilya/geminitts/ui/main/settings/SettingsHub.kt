@@ -5,9 +5,15 @@ import com.animeshahilya.geminitts.ui.main.formatFactor
 import com.animeshahilya.geminitts.ui.main.UiState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.DigitGroupingMode
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun SettingsHub(state: UiState, onNavigate: (SettingsPage) -> Unit) {
@@ -37,7 +43,14 @@ internal fun SettingsHub(state: UiState, onNavigate: (SettingsPage) -> Unit) {
     val appSummary = if (state.appProfiles.isEmpty()) "No app overrides yet" else "${state.appProfiles.size} app(s) customized"
     val presetSummary = state.activePresetName?.let { "Active: $it" }
         ?: if (state.presets.isEmpty()) "Save setups for one-tap switching" else "${state.presets.size} saved"
-    val now = System.currentTimeMillis()
+    // Tick while a timer is armed so the hub doesn't keep claiming "armed" after it expires.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state.sleepStopAtMs) {
+        while (state.sleepStopAtMs > 0L) {
+            delay(15_000L)
+            now = System.currentTimeMillis()
+        }
+    }
     val utilSummary = buildString {
         append(
             when {

@@ -23,6 +23,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.DigitGroupingMode
@@ -128,5 +131,9 @@ internal fun TextSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
         modifier = Modifier.fillMaxWidth()
     )
     val processed = remember(testInput, opts, state.rules, state.testLocale) { viewModel.previewTextTransform(testInput) }
-    Text("Output: $processed", style = MaterialTheme.typography.bodySmall)
+    Text(
+        "Output: $processed",
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    )
 }

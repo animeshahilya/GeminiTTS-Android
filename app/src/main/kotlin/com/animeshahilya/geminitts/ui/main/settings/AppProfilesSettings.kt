@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,7 +32,7 @@ import androidx.compose.runtime.setValue
 @Composable
 internal fun AppProfilesSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
     var editingApp by remember { mutableStateOf<AppEntry?>(null) }
-    var showAppPicker by remember { mutableStateOf(false) }
+    var showAppPicker by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (state.knownApps.isEmpty()) viewModel.refreshApps()

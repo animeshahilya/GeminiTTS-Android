@@ -43,6 +43,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -193,7 +195,8 @@ fun <T> DropdownSelector(
     options: List<T>,
     itemLabel: (T) -> String,
     onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSelected: (T) -> Boolean = { false }
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -202,8 +205,13 @@ fun <T> DropdownSelector(
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
+                val selected = isSelected(option)
                 DropdownMenuItem(
                     text = { Text(itemLabel(option)) },
+                    modifier = Modifier.semantics {
+                        role = Role.RadioButton
+                        this.selected = selected
+                    },
                     onClick = { onSelect(option); open = false }
                 )
             }

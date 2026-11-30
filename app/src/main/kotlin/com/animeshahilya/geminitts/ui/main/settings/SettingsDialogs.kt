@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -43,7 +44,7 @@ import androidx.compose.runtime.setValue
 
 @Composable
 internal fun AppPickerDialog(apps: List<AppEntry>, onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val filtered = remember(apps, query) {
@@ -93,12 +94,12 @@ internal fun AppProfileDialog(
     onSave: (AppProfile) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var voiceId by remember { mutableStateOf(initial.voiceId) }
-    var styleId by remember { mutableStateOf(initial.styleId) }
-    var speed by remember { mutableFloatStateOf(initial.speed) }
-    var pitch by remember { mutableFloatStateOf(initial.pitch) }
-    var volume by remember { mutableFloatStateOf(initial.volume) }
-    var textPreset by remember { mutableStateOf(initial.textPreset) }
+    var voiceId by rememberSaveable { mutableStateOf(initial.voiceId) }
+    var styleId by rememberSaveable { mutableStateOf(initial.styleId) }
+    var speed by rememberSaveable { mutableFloatStateOf(initial.speed) }
+    var pitch by rememberSaveable { mutableFloatStateOf(initial.pitch) }
+    var volume by rememberSaveable { mutableFloatStateOf(initial.volume) }
+    var textPreset by rememberSaveable { mutableStateOf(initial.textPreset) }
 
     AppAlertDialog(
         onDismissRequest = onDismiss,
@@ -109,20 +110,23 @@ internal fun AppProfileDialog(
                     label = "Voice: ${voiceId ?: "Global default"}",
                     options = listOf<VoiceChoice?>(null) + voices,
                     itemLabel = { it?.let { v -> describeVoice(v.id, v.gender) } ?: "Global default" },
-                    onSelect = { voiceId = it?.id }
+                    onSelect = { voiceId = it?.id },
+                    isSelected = { it?.id == voiceId }
                 )
                 val styleName = styleId?.let { id -> ReadingStyle.resolve(id, customStyle).name } ?: "Global style"
                 DropdownSelector(
                     label = "Style: $styleName",
                     options = listOf<ReadingStyle?>(null) + ReadingStyle.all(customStyle),
                     itemLabel = { it?.name ?: "Global style" },
-                    onSelect = { styleId = it?.id }
+                    onSelect = { styleId = it?.id },
+                    isSelected = { it?.id == styleId }
                 )
                 DropdownSelector(
                     label = "Text rules: ${textPreset.label}",
                     options = TextPreset.entries,
                     itemLabel = { it.label },
-                    onSelect = { textPreset = it }
+                    onSelect = { textPreset = it },
+                    isSelected = { it == textPreset }
                 )
                 OverrideSliders(
                     prefix = "App",

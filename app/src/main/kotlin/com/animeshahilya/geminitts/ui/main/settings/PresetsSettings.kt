@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -33,7 +34,7 @@ import androidx.compose.runtime.setValue
 
 @Composable
 internal fun PresetsSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
-    var showSavePreset by remember { mutableStateOf(false) }
+    var showSavePreset by rememberSaveable { mutableStateOf(false) }
 
     Text(
         "Save your active voice, style, speed, pitch, volume, clarity and text rules to switch in one tap or via the Voice preset Quick Settings tile.",
@@ -72,7 +73,7 @@ internal fun PresetsSettingsPage(state: UiState, viewModel: MainScreenViewModel)
     }
 
     if (showSavePreset) {
-        var name by remember { mutableStateOf("") }
+        var name by rememberSaveable { mutableStateOf("") }
         val keyboardController = LocalSoftwareKeyboardController.current
         AppAlertDialog(
             onDismissRequest = { showSavePreset = false },
