@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+*   **Identity & preview**: Rebranded the app to Starling TTS (while preserving upgrades cleanly for existing users), expanded the built-in test area with multi-sample language test passages and a "Next sample" button, and synced the sample text automatically when picking a test language.
+*   **Multilingual switching**: Added automatic script-based language switching when text mixes writing systems (for example English inside Hindi or Russian), keeping brackets, URLs and Japanese kanji phrases grouped together, along with per-script default language pickers and smooth sample-rate transition handling.
+*   **Speed & controls**: Added an optional turbo speed unlock (raising base speed up to 6x and combined output up to 8x), optional boosting of TalkBack and app speech-rate scaling (100% becomes 150%, 200% becomes 300%), and an exact percentage/multiplier typing dialog on speed, pitch and volume controls.
+*   **Punctuation, SSML & chunking**: Added a "Speak all punctuation" option, a toggle for literal vs interpreted SSML (while skipping blocking audio tags), and independent toggles to split speech on line breaks, sentence boundaries (including closing quotes), or short 130-character chunks for faster first sound.
+*   **Feedback & memory**: Forwarded word-by-word progress highlights back to reading apps accurately across trimmed pauses, speed changes and language switches, and released idle background engine memory under severe memory pressure.
 *   **Interface**: Split the crowded home and settings screens into one file per tab and settings section. Navigation titles and shared slider descriptions now live in string resources, and the expandable test panel is announced as a button to TalkBack.
 *   **Reliability**: Engine failures and the sleep timer now always finish the utterance so reading apps don't get stuck. Waveform DSP keeps its timing at extreme rate/pitch pairs, and the audio cache cannot resurrect a clip after "clear".
 *   **Privacy**: The Recent speech tile no longer re-enables capture after you turn it off, and both entry points hide speech recorded before you opened the viewer. Only text about to be spoken is recorded.

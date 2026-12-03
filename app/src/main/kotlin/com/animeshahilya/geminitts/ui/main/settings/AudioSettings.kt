@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.audio.ClarityPreset
+import com.animeshahilya.geminitts.data.TtsPrefs
 import java.util.Locale
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -28,7 +29,20 @@ import androidx.compose.runtime.setValue
 @Composable
 internal fun AudioSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
     SectionTitle(stringResource(R.string.settings_audio_section_speed))
-    FactorSlider(stringResource(R.string.settings_audio_base_speed), state.baseSpeed, 0.5f..3.5f, step = 0.05f, defaultValue = 1f, onChange = viewModel::setBaseSpeed)
+    val maxSpeed = if (state.unlockHigherRate) TtsPrefs.TURBO_BASE_SPEED_MAX else TtsPrefs.STANDARD_BASE_SPEED_MAX
+    FactorSlider(stringResource(R.string.settings_audio_base_speed), state.baseSpeed, 0.5f..maxSpeed, step = 0.05f, defaultValue = 1f, onChange = viewModel::setBaseSpeed)
+    SwitchRow(
+        stringResource(R.string.settings_audio_unlock_higher_rate),
+        stringResource(R.string.settings_audio_unlock_higher_rate_summary),
+        state.unlockHigherRate,
+        viewModel::setUnlockHigherRate
+    )
+    SwitchRow(
+        stringResource(R.string.settings_audio_boost_caller_scale),
+        stringResource(R.string.settings_audio_boost_caller_scale_summary),
+        state.boostCallerRateScale,
+        viewModel::setBoostCallerRateScale
+    )
     SwitchRow(
         stringResource(R.string.settings_audio_lock_speed),
         stringResource(R.string.settings_audio_lock_speed_summary),

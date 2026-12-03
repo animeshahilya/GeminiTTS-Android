@@ -14,6 +14,9 @@
     <string name="settings_hub_feature_code_split">Code split</string>
     <string name="settings_hub_feature_short_urls">Short URLs</string>
     <string name="settings_hub_feature_tech_words">Tech words</string>
+    <string name="settings_hub_feature_punctuation_all">All punctuation</string>
+    <string name="settings_hub_feature_literal_ssml">Literal SSML</string>
+    <string name="settings_hub_feature_chunking">Custom chunking</string>
     <string name="settings_hub_text_standard">Standard Unicode &amp; repeat cleaning</string>
     <string name="settings_hub_apps_none">No app overrides yet</string>
     <plurals name="settings_hub_apps_count">
@@ -39,6 +42,10 @@
     <string name="settings_audio_base_speed">Base speed</string>
     <string name="settings_audio_lock_speed">Lock speed</string>
     <string name="settings_audio_lock_speed_summary">Ignore speed requested by TalkBack or apps; always use your speed and style.</string>
+    <string name="settings_audio_unlock_higher_rate">Unlock turbo speeds (up to 6x)</string>
+    <string name="settings_audio_unlock_higher_rate_summary">Extends base speed from 3.5x up to 6x (up to 8x combined output).</string>
+    <string name="settings_audio_boost_caller_scale">Boost app speed scaling</string>
+    <string name="settings_audio_boost_caller_scale_summary">Increases the speech rate requested by TalkBack and apps (100%% to 150%%, 200%% to 300%%).</string>
     <string name="settings_audio_base_pitch">Base pitch</string>
     <string name="settings_audio_lock_pitch">Lock pitch</string>
     <string name="settings_audio_lock_pitch_summary">Ignore pitch changes requested by apps.</string>
@@ -90,6 +97,16 @@
     <string name="settings_text_short_urls_summary">Reads domain and path without https://www. or tracking parameters.</string>
     <string name="settings_text_tech_words">Tech words &amp; acronyms</string>
     <string name="settings_text_tech_words_summary">Pronounces ChatGPT, UPI, OTP, GPay, JSON and similar terms clearly.</string>
+    <string name="settings_text_punctuation_mode">Punctuation reading</string>
+    <string name="settings_text_interpret_ssml">Interpret SSML tags</string>
+    <string name="settings_text_interpret_ssml_summary">Processes &lt;speak&gt; markup (skipping blocking audio tags). Turn off to read tags literally.</string>
+    <string name="settings_text_section_chunking">Text chunking &amp; latency</string>
+    <string name="settings_text_chunk_line_breaks">Split on line breaks</string>
+    <string name="settings_text_chunk_line_breaks_summary">Synthesize each line independently to begin speaking lists and messages sooner.</string>
+    <string name="settings_text_chunk_sentences">Split on sentences</string>
+    <string name="settings_text_chunk_sentences_summary">Break paragraphs at sentence endings even in Standard reading style.</string>
+    <string name="settings_text_short_chunks">Short low-latency chunks</string>
+    <string name="settings_text_short_chunks_summary">Keep synthesized chunks short (130 characters) for faster first audio on long text.</string>
     <string name="settings_text_test_label">Test text processing</string>
     <string name="settings_text_output">Output: %1$s</string>
 

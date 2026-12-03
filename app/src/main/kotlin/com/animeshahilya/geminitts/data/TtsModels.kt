@@ -15,6 +15,15 @@ enum class DigitGroupingMode(val id: String, val label: String, val summary: Str
     }
 }
 
+enum class PunctuationMode(val id: String, val label: String, val summary: String) {
+    DEFAULT("default", "Default", "Let the voice handle punctuation naturally."),
+    SPEAK_ALL("speak_all", "Speak all punctuation", "Read punctuation marks and symbols aloud.");
+
+    companion object {
+        fun fromId(id: String?): PunctuationMode = entries.firstOrNull { it.id == id } ?: DEFAULT
+    }
+}
+
 enum class TextPreset(val id: String, val label: String, val summary: String) {
     INHERIT("inherit", "Use global text settings", "Follow the main text and symbol options."),
     CLEAN_CHAT("clean_chat", "Clean chat & Markdown", "Clean Markdown, silence symbols, condense repeats."),
@@ -32,6 +41,11 @@ data class TextOptions(
     val cleanMarkdown: Boolean = false,
     val silenceSymbols: Boolean = false,
     val silencedSymbols: String = DEFAULT_SILENCED_SYMBOLS,
+    val punctuationMode: PunctuationMode = PunctuationMode.DEFAULT,
+    val interpretSsml: Boolean = true,
+    val chunkLineBreaks: Boolean = false,
+    val chunkSentences: Boolean = false,
+    val shortChunks: Boolean = false,
     val digitGrouping: DigitGroupingMode = DigitGroupingMode.OFF,
     val digitGroupMinLen: Int = 5,
     val preserveLeadingZeros: Boolean = false,
@@ -45,6 +59,8 @@ data class TextOptions(
         listOf(
             b(normalizeFancyUnicode), b(collapseRepeats), b(cleanMarkdown),
             b(silenceSymbols), if (silenceSymbols) silencedSymbols else "",
+            punctuationMode.id, b(interpretSsml),
+            b(chunkLineBreaks), b(chunkSentences), b(shortChunks),
             digitGrouping.id, digitGroupMinLen, b(preserveLeadingZeros),
             b(readCodesDigits), b(indianNumbering), b(splitCamelCase),
             b(shortenUrls), b(normalizeTechWords)
@@ -64,6 +80,11 @@ data class TextOptions(
         "cleanMarkdown" to cleanMarkdown,
         "silenceSymbols" to silenceSymbols,
         "silencedSymbols" to silencedSymbols,
+        "punctuationMode" to punctuationMode.id,
+        "interpretSsml" to interpretSsml,
+        "chunkLineBreaks" to chunkLineBreaks,
+        "chunkSentences" to chunkSentences,
+        "shortChunks" to shortChunks,
         "digitGrouping" to digitGrouping.id,
         "digitGroupMinLen" to digitGroupMinLen,
         "preserveLeadingZeros" to preserveLeadingZeros,
@@ -92,6 +113,11 @@ data class TextOptions(
                 silenceSymbols = map.bool("silenceSymbols", false),
                 // Bounded: this set is tested for every character of every utterance.
                 silencedSymbols = map.str("silencedSymbols", DEFAULT_SILENCED_SYMBOLS).take(MAX_SILENCED_SYMBOLS),
+                punctuationMode = PunctuationMode.fromId(map.str("punctuationMode", PunctuationMode.DEFAULT.id)),
+                interpretSsml = map.bool("interpretSsml", true),
+                chunkLineBreaks = map.bool("chunkLineBreaks", false),
+                chunkSentences = map.bool("chunkSentences", false),
+                shortChunks = map.bool("shortChunks", false),
                 digitGrouping = DigitGroupingMode.fromId(map.str("digitGrouping", DigitGroupingMode.OFF.id)),
                 digitGroupMinLen = map.int("digitGroupMinLen", 5).coerceIn(2, 10),
                 preserveLeadingZeros = map.bool("preserveLeadingZeros", false),
@@ -254,7 +280,7 @@ data class VoicePreset(
                     map.int("customSentenceMs", base.sentencePauseMs),
                     map.int("customParagraphMs", base.paragraphPauseMs)
                 ),
-                baseSpeed = map.float("baseSpeed", 1f).coerceIn(0.5f, 3.5f),
+                baseSpeed = map.float("baseSpeed", 1f).coerceIn(0.5f, TtsPrefs.TURBO_BASE_SPEED_MAX),
                 basePitch = map.float("basePitch", 1f).coerceIn(0.5f, 2f),
                 volumePercent = map.int("volumePercent", 100).coerceIn(25, 200),
                 lockSpeed = map.bool("lockSpeed", false),

@@ -50,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.RecentSpeech
+import com.animeshahilya.geminitts.data.SpokenSymbols
 import com.animeshahilya.geminitts.data.TtsPrefs
 import com.animeshahilya.geminitts.data.withTtsAttribution
 import com.animeshahilya.geminitts.ui.theme.GeminiTtsTheme
@@ -348,63 +349,7 @@ class RecentSpeechActivity : ComponentActivity() {
         const val EXTRA_OPENED_AT_MS = "opened_at_ms"
         private const val MAX_SPELL_CHARS = 300
 
-        private val SPELL_SYMBOLS = mapOf(
-            "." to "dot",
-            "," to "comma",
-            ":" to "colon",
-            ";" to "semicolon",
-            "-" to "dash",
-            "_" to "underscore",
-            "/" to "slash",
-            "\\" to "backslash",
-            "@" to "at",
-            "!" to "exclamation mark",
-            "?" to "question mark",
-            "(" to "left parenthesis",
-            ")" to "right parenthesis",
-            "[" to "left bracket",
-            "]" to "right bracket",
-            "{" to "left brace",
-            "}" to "right brace",
-            "*" to "star",
-            "#" to "hash",
-            "+" to "plus",
-            "=" to "equals",
-            "&" to "and",
-            "%" to "percent",
-            "$" to "dollar",
-            "\"" to "quote",
-            "'" to "apostrophe",
-            "~" to "tilde",
-            "`" to "backtick",
-            "|" to "pipe",
-            "<" to "less than",
-            ">" to "greater than",
-            "^" to "caret",
-            "…" to "ellipsis",
-            "—" to "em dash",
-            "–" to "en dash",
-            "•" to "bullet",
-            "°" to "degree",
-            "₹" to "rupee",
-            "€" to "euro",
-            "£" to "pound",
-            "¥" to "yen"
-        )
-
         /** Maps raw punctuation (which GenAI voices skip), whitespace, and uppercase letters to spoken tokens. */
-        fun spokenSpellToken(ch: String): String {
-            when (ch) {
-                " " -> return "space"
-                "\n", "\r\n", "\r" -> return "new line"
-                "\t" -> return "tab"
-            }
-            if (ch.isBlank()) return ch
-            SPELL_SYMBOLS[ch]?.let { return it }
-            if (ch.codePointCount(0, ch.length) == 1 && Character.isUpperCase(ch.codePointAt(0))) {
-                return "capital $ch"
-            }
-            return ch
-        }
+        fun spokenSpellToken(ch: String): String = SpokenSymbols.spokenSpellToken(ch)
     }
 }

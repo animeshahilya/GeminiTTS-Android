@@ -30,6 +30,7 @@ data class ReadingStyle(
         const val STANDARD = "standard"
         const val CUSTOM = "custom"
         const val DEFAULT_MAX_CHUNK_CHARS = 1400
+        const val SHORT_CHUNK_MAX_CHARS = 130
 
         val PRESETS = listOf(
             ReadingStyle(STANDARD, "Standard", "Exactly as the app asks, nothing added."),
@@ -61,9 +62,16 @@ data class ReadingStyle(
     }
 }
 
-// A line break, or spaces after a sentence end (Latin, Devanagari danda, CJK, Arabic question mark).
-private val BREAK = Regex("""\n\s*|(?<=[.!?…।。！？؟])[ \t]+""")
-private val SENTENCE_END_ONLY = Regex("""(?<=[.!?…।。！？؟])[ \t]+""")
+data class TextPiece(
+    val text: CharSequence,
+    val pauseMs: Int,
+    val localStart: Int,
+    val localEnd: Int
+)
+
+private val LINE_BREAK_RE = Regex("""\n\s*""")
+private val SENTENCE_BREAK_RE = Regex("""([.!?…।。！？؟][)"'»”’）\]」』]{0,3})([ \t]+)""")
+private val COMBINED_BREAK_RE = Regex("""\n\s*|([.!?…।。！？؟][)"'»”’）\]」』]{0,3})([ \t]+)""")
 
 /**
  * Cuts [text] where [style] adds a pause and caps any chunk at [maxChunkChars] (staying safely
@@ -74,60 +82,114 @@ fun splitForPauses(
     text: CharSequence,
     style: ReadingStyle,
     maxChunkChars: Int = ReadingStyle.DEFAULT_MAX_CHUNK_CHARS
-): List<Pair<CharSequence, Int>> {
-    if (!style.addsPauses) {
-        if (text.length <= maxChunkChars) return listOf(text to 0)
-        return chunkLongText(text, maxChunkChars, 0)
+): List<Pair<CharSequence, Int>> = splitForPausesWithRanges(
+    text = text,
+    style = style,
+    splitLineBreaks = style.addsPauses,
+    splitSentences = style.addsPauses,
+    maxChunkChars = maxChunkChars
+).map { it.text to it.pauseMs }
+
+/**
+ * Cuts [text] at line breaks, sentence boundaries (including closing quotes/brackets), and
+ * [maxChunkChars] caps, returning slices with exact `[localStart, localEnd)` offsets in [text].
+ */
+fun splitForPausesWithRanges(
+    text: CharSequence,
+    style: ReadingStyle,
+    splitLineBreaks: Boolean = style.addsPauses,
+    splitSentences: Boolean = style.addsPauses,
+    maxChunkChars: Int = ReadingStyle.DEFAULT_MAX_CHUNK_CHARS
+): List<TextPiece> {
+    if (text.isEmpty()) return listOf(TextPiece(text, 0, 0, 0))
+    // Active XML SSML documents must not be split mid-tag or before their closing </speak>.
+    if (TextPipeline.looksLikeSsml(text) && text.length <= ReadingStyle.DEFAULT_MAX_CHUNK_CHARS) {
+        return listOf(TextPiece(text, 0, 0, text.length))
     }
-    val pieces = mutableListOf<Pair<CharSequence, Int>>()
+    if (!splitLineBreaks && !splitSentences) {
+        if (text.length <= maxChunkChars) return listOf(TextPiece(text, 0, 0, text.length))
+        return chunkLongTextWithRanges(text, 0, text.length, maxChunkChars, 0)
+    }
+
+    val breakRegex = when {
+        splitLineBreaks && splitSentences -> COMBINED_BREAK_RE
+        splitLineBreaks -> LINE_BREAK_RE
+        else -> SENTENCE_BREAK_RE
+    }
+    val pieces = mutableListOf<TextPiece>()
     var start = 0
-    for (match in BREAK.findAll(text)) {
-        if (insideTtsSpan(text, match.range.first)) continue
+    for (match in breakRegex.findAll(text)) {
         val paragraph = '\n' in match.value
-        val piece = text.subSequence(start, match.range.first)
+        val splitAt: Int
+        val nextStart: Int
+        if (paragraph) {
+            splitAt = match.range.first
+            nextStart = match.range.last + 1
+        } else {
+            val spaceGroup = match.groups[2] ?: continue
+            splitAt = spaceGroup.range.first
+            nextStart = spaceGroup.range.last + 1
+        }
+        if (insideTtsSpan(text, splitAt)) continue
+        val piece = text.subSequence(start, splitAt)
         if (!paragraph && isAbbreviation(piece)) continue
-        val pause = if (paragraph) style.paragraphPauseMs else style.sentencePauseMs
+        val pause = when {
+            !style.addsPauses -> 0
+            paragraph -> style.paragraphPauseMs
+            else -> style.sentencePauseMs
+        }
         if (piece.isBlank()) {
             // Several breaks in a row: keep only the longest pause.
-            pieces.lastOrNull()?.let { (prev, p) -> pieces[pieces.lastIndex] = prev to maxOf(p, pause) }
+            pieces.lastOrNull()?.let { prev -> pieces[pieces.lastIndex] = prev.copy(pauseMs = maxOf(prev.pauseMs, pause)) }
         } else if (piece.length > maxChunkChars) {
-            pieces += chunkLongText(piece, maxChunkChars, pause)
+            pieces += chunkLongTextWithRanges(text, start, splitAt, maxChunkChars, pause)
         } else {
-            pieces += piece to pause
+            pieces += TextPiece(piece, pause, start, splitAt)
         }
-        start = match.range.last + 1
+        start = nextStart
     }
-    val rest = text.subSequence(start, text.length)
-    if (rest.isNotBlank()) {
-        if (rest.length > maxChunkChars) pieces += chunkLongText(rest, maxChunkChars, 0)
-        else pieces += rest to 0
+    if (start < text.length) {
+        val rest = text.subSequence(start, text.length)
+        if (rest.isNotBlank()) {
+            if (rest.length > maxChunkChars) {
+                pieces += chunkLongTextWithRanges(text, start, text.length, maxChunkChars, 0)
+            } else {
+                pieces += TextPiece(rest, 0, start, text.length)
+            }
+        } else {
+            pieces.lastOrNull()?.let { prev -> pieces[pieces.lastIndex] = prev.copy(pauseMs = 0) }
+        }
     } else {
-        pieces.lastOrNull()?.let { (prev, _) -> pieces[pieces.lastIndex] = prev to 0 }
+        pieces.lastOrNull()?.let { prev -> pieces[pieces.lastIndex] = prev.copy(pauseMs = 0) }
     }
-    return pieces.ifEmpty { listOf(text to 0) }
+    return pieces.ifEmpty { listOf(TextPiece(text, 0, 0, text.length)) }
 }
 
-private fun chunkLongText(text: CharSequence, maxChunkChars: Int, finalPauseMs: Int): List<Pair<CharSequence, Int>> {
-    val out = mutableListOf<Pair<CharSequence, Int>>()
-    var start = 0
-    val len = text.length
-    while (start < len) {
-        if (len - start <= maxChunkChars) {
-            val tail = text.subSequence(start, len)
-            if (tail.isNotBlank()) out += tail to finalPauseMs
+private fun chunkLongTextWithRanges(
+    fullText: CharSequence,
+    rangeStart: Int,
+    rangeEnd: Int,
+    maxChunkChars: Int,
+    finalPauseMs: Int
+): List<TextPiece> {
+    val out = mutableListOf<TextPiece>()
+    var start = rangeStart
+    while (start < rangeEnd) {
+        if (rangeEnd - start <= maxChunkChars) {
+            val tail = fullText.subSequence(start, rangeEnd)
+            if (tail.isNotBlank()) out += TextPiece(tail, finalPauseMs, start, rangeEnd)
             break
         }
-        val limit = (start + maxChunkChars).coerceAtMost(len)
-        val splitAt = findBestSplit(text, start, limit)
-        val chunk = text.subSequence(start, splitAt)
-        if (chunk.isNotBlank()) out += chunk to 0
+        val limit = (start + maxChunkChars).coerceAtMost(rangeEnd)
+        val splitAt = findBestSplit(fullText, start, limit)
+        val chunk = fullText.subSequence(start, splitAt)
+        if (chunk.isNotBlank()) out += TextPiece(chunk, 0, start, splitAt)
         start = splitAt
-        while (start < len && text[start].isWhitespace()) start++
+        while (start < rangeEnd && fullText[start].isWhitespace()) start++
     }
-    if (out.isEmpty()) return listOf(text to finalPauseMs)
-    if (out.last().second != finalPauseMs) {
-        val (lastText, _) = out.last()
-        out[out.lastIndex] = lastText to finalPauseMs
+    if (out.isEmpty()) return listOf(TextPiece(fullText.subSequence(rangeStart, rangeEnd), finalPauseMs, rangeStart, rangeEnd))
+    if (out.last().pauseMs != finalPauseMs) {
+        out[out.lastIndex] = out.last().copy(pauseMs = finalPauseMs)
     }
     return out
 }
@@ -140,8 +202,8 @@ private fun findBestSplit(text: CharSequence, start: Int, limit: Int): Int {
     }
     // 2. Prefer sentence boundary.
     var bestSentence = -1
-    for (m in SENTENCE_END_ONLY.findAll(text.subSequence(start, limit))) {
-        val candidate = start + m.range.first
+    for (m in SENTENCE_BREAK_RE.findAll(text.subSequence(start, limit))) {
+        val candidate = start + (m.groups[2]?.range?.first ?: m.range.first)
         if (candidate > minUseful && !insideTtsSpan(text, candidate)) {
             val piece = text.subSequence(start, candidate)
             if (!isAbbreviation(piece)) bestSentence = candidate

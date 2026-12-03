@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- VoiceTab -->
-    <string name="home_not_default_engine_message">Gemini TTS isn\'t your preferred speech engine yet. Choose it in text-to-speech settings so TalkBack and other apps use it.</string>
+    <string name="home_not_default_engine_message">Starling TTS isn\'t your preferred speech engine yet. Choose it in text-to-speech settings so TalkBack and other apps use it.</string>
     <string name="home_open_tts_settings">Open text-to-speech settings</string>
     <string name="home_presets">Presets</string>
     <string name="home_voice">Voice</string>
@@ -27,6 +27,7 @@
     <string name="home_text_to_speak">Text to speak</string>
     <string name="home_language_label">Language: %1$s</string>
     <string name="home_speak">Speak</string>
+    <string name="home_next_sample">Next sample</string>
     <string name="home_first_sound_ms">First sound after %1$d ms</string>
     <string name="home_finished_in_s">finished in %1$s s</string>
     <string name="home_settings_link_label">Speed, volume, clarity, per-app profiles &amp; tools in Settings</string>
@@ -36,6 +37,19 @@
     <string name="home_languages_intro">Download languages for offline pronunciation, or tune voice, speed, pitch and volume per language.</string>
     <string name="home_auto_download_title">Download languages automatically</string>
     <string name="home_auto_download_summary">The first time an app reads a language, its voice downloads in the background.</string>
+    <string name="home_script_auto_switch_title">Auto-switch language by script</string>
+    <string name="home_script_auto_switch_summary">Automatically switch voices when text mixes writing systems, such as English words inside Hindi.</string>
+    <string name="home_script_defaults_title">Shared script defaults</string>
+    <string name="home_script_defaults_summary">Choose preferred voices for Latin, Cyrillic, Arabic, Devanagari, Chinese &amp; Bengali</string>
+    <string name="home_script_defaults_description">Shared script defaults</string>
+    <string name="home_script_auto">Automatic (device or installed)</string>
+    <string name="home_script_label">%1$s: %2$s</string>
+    <string name="home_script_latin">Latin</string>
+    <string name="home_script_cyrillic">Cyrillic</string>
+    <string name="home_script_arabic">Arabic</string>
+    <string name="home_script_devanagari">Devanagari</string>
+    <string name="home_script_han">Chinese (Han)</string>
+    <string name="home_script_bengali">Bengali</string>
     <string name="home_looking_for_languages">Looking for languages…</string>
     <string name="home_status_checking">checking</string>
     <string name="home_status_ready">ready</string>

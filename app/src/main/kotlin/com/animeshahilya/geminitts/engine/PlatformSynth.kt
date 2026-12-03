@@ -19,6 +19,8 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Streams audio out of the phone's own TTS engine (Google Speech Services when installed) without
@@ -37,6 +39,7 @@ class PlatformSynth(context: Context) {
     sealed interface Event {
         data class Begin(val sampleRate: Int, val format: Int, val channels: Int) : Event
         class Audio(val bytes: ByteArray) : Event
+        data class Range(val start: Int, val end: Int, val frame: Int) : Event
         data object Done : Event
         data object Failed : Event
     }
@@ -46,13 +49,13 @@ class PlatformSynth(context: Context) {
     private val appContext = context.applicationContext.withTtsAttribution()
     val enginePackage: String? = pickEngine(appContext)
 
-    private val lock = Any()
+    private val lock = ReentrantLock()
     private val queues = ConcurrentHashMap<String, LinkedBlockingQueue<Event>>()
     private val ids = AtomicLong()
     // Daemon workers keep a hung engine call off the caller's binder thread. Hung calls stay on
     // their own daemon thread, so later requests are never queued behind them.
     private val remoteExecutor = Executors.newCachedThreadPool { runnable ->
-        Thread(runnable, "GeminiTTS-remote").apply { isDaemon = true }
+        Thread(runnable, "StarlingTTS-remote").apply { isDaemon = true }
     }
 
     @Volatile private var tts: TextToSpeech? = null
@@ -131,6 +134,8 @@ class PlatformSynth(context: Context) {
         override fun onBeginSynthesis(id: String?, sampleRate: Int, format: Int, channels: Int) =
             post(id, Event.Begin(sampleRate, format, channels))
         override fun onAudioAvailable(id: String?, audio: ByteArray) = post(id, Event.Audio(audio))
+        override fun onRangeStart(id: String?, start: Int, end: Int, frame: Int) =
+            post(id, Event.Range(start, end, frame))
         override fun onDone(id: String?) = post(id, Event.Done)
         @Deprecated("Deprecated in Java")
         override fun onError(id: String?) = post(id, Event.Failed)
@@ -153,6 +158,13 @@ class PlatformSynth(context: Context) {
         snapshot.voices[name.lowercase()]?.let { return it }
         val now = SystemClock.elapsedRealtime()
         if (snapshot.atMs != 0L && now - snapshot.atMs < MISS_RECHECK_MS) return null
+        if (tts == null && enginePackage != null && lock.tryLock()) {
+            try {
+                if (tts == null) connect()
+            } finally {
+                lock.unlock()
+            }
+        }
         if (!awaitReady()) return null
         val voices = remote(BIND_TIMEOUT_MS) { tts?.voices } ?: return null
         if (voices.isEmpty()) return null
@@ -184,12 +196,13 @@ class PlatformSynth(context: Context) {
         language: Locale,
         isCancelled: () -> Boolean,
         onEvent: (Event) -> Unit
-    ): Result = synchronized(lock) {
+    ): Result = lock.withLock {
+        if (tts == null && enginePackage != null) connect()
         repeat(2) { attempt ->
             val engine = tts
             if (engine != null && awaitReady()) {
                 val started = start(engine, text, voice, language)
-                if (started != null) return pump(started, isCancelled, onEvent)
+                if (started != null) return@withLock pump(started, isCancelled, onEvent)
             }
             if (attempt == 0 && enginePackage != null) {
                 Log.w(TAG, "Engine $enginePackage not answering, reconnecting")
@@ -286,6 +299,21 @@ class PlatformSynth(context: Context) {
 
     fun stop() {
         remote(BIND_TIMEOUT_MS) { tts?.stop() }
+    }
+
+    /** Shuts down the remote TTS connection if idle to free memory on low-memory trim. */
+    fun releaseIdle(): Boolean {
+        if (!lock.tryLock()) return false
+        return try {
+            val active = tts ?: return false
+            remote(BIND_TIMEOUT_MS) { active.shutdown() }
+            tts = null
+            currentVoice = null
+            currentLanguage = null
+            true
+        } finally {
+            lock.unlock()
+        }
     }
 
     fun shutdown() {

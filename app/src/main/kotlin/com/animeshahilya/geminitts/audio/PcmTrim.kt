@@ -22,6 +22,10 @@ class LeadingSilenceTrimmer(
     private var preRollHead = 0
     private var preRollLen = 0
     private var trimmedBytes = 0
+    var droppedBytes = 0
+        private set
+    val droppedFrames: Int
+        get() = droppedBytes / frameBytes
     var released = false
         private set
 
@@ -38,6 +42,7 @@ class LeadingSilenceTrimmer(
         while (pos + frameBytes <= validLen) {
             if (!isQuietFrame(bytes, pos, channels, threshold) || trimmedBytes >= maxTrimBytes) {
                 released = true
+                droppedBytes = (trimmedBytes - preRollLen).coerceAtLeast(0)
                 val remaining = validLen - pos
                 val out = ByteArray(preRollLen + remaining)
                 copyPreRollTo(out)
@@ -54,8 +59,14 @@ class LeadingSilenceTrimmer(
 
     /** Flushes any held pre-roll if the entire utterance was quieter than [threshold]. */
     fun flushIfUnreleased(): ByteArray {
-        if (released || preRollLen == 0) return EMPTY
+        if (released) return EMPTY
+        if (preRollLen == 0) {
+            released = true
+            droppedBytes = trimmedBytes
+            return EMPTY
+        }
         released = true
+        droppedBytes = (trimmedBytes - preRollLen).coerceAtLeast(0)
         val out = ByteArray(preRollLen)
         copyPreRollTo(out)
         preRollLen = 0

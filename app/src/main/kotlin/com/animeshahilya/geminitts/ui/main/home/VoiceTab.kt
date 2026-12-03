@@ -33,6 +33,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,13 +53,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.ReadingStyle
+import com.animeshahilya.geminitts.data.TestPassages
 import com.animeshahilya.geminitts.data.label
 import java.util.Locale
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-
-/** Fixed test utterance: translating it would change what the TTS engine is asked to say. */
-private const val SAMPLE_SPEECH_TEXT = "Home screen, page 1 of 3. Double-tap to activate Chrome."
 
 @Composable
 fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () -> Unit) {
@@ -211,7 +211,14 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    var text by rememberSaveable { mutableStateOf(SAMPLE_SPEECH_TEXT) }
+                    var sampleIndex by rememberSaveable { mutableIntStateOf(0) }
+                    var text by rememberSaveable { mutableStateOf(TestPassages.sampleFor(state.testLocale, 0)) }
+                    LaunchedEffect(state.testLocale) {
+                        if (TestPassages.isBuiltInSample(text)) {
+                            sampleIndex = 0
+                            text = TestPassages.sampleFor(state.testLocale, 0)
+                        }
+                    }
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
@@ -227,7 +234,10 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
                             isSelected = { it.locale == state.testLocale }
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Button(
                             onClick = { viewModel.speak(text) },
                             enabled = text.isNotBlank(),
@@ -238,6 +248,15 @@ fun VoiceTab(state: UiState, viewModel: MainScreenViewModel, onOpenSettings: () 
                             enabled = state.speaking,
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         ) { Text(stringResource(R.string.home_stop)) }
+                        OutlinedButton(
+                            onClick = {
+                                val count = TestPassages.passagesFor(state.testLocale).size
+                                val nextIdx = (sampleIndex + 1) % count
+                                sampleIndex = nextIdx
+                                text = TestPassages.sampleFor(state.testLocale, nextIdx)
+                            },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        ) { Text(stringResource(R.string.home_next_sample)) }
                     }
                     val firstSoundText = state.firstAudioMs?.let {
                         stringResource(R.string.home_first_sound_ms, it)

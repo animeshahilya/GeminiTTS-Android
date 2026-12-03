@@ -37,12 +37,16 @@ object BackupRestore {
             "baseSpeed" to prefs.baseSpeed,
             "basePitch" to prefs.basePitch,
             "volumePercent" to prefs.volumePercent,
+            "unlockHigherRate" to prefs.unlockHigherRate,
+            "boostCallerRateScale" to prefs.boostCallerRateScale,
             "lockSpeed" to prefs.lockSpeed,
             "lockPitch" to prefs.lockPitch,
             "lockVolume" to prefs.lockVolume,
             "clarity" to prefs.clarityPreset.id,
             "leveler" to prefs.levelerEnabled,
             "trimSilence" to prefs.trimSilence,
+            "scriptAutoSwitch" to prefs.scriptAutoSwitch,
+            "scriptLanguages" to prefs.scriptLanguages,
             "textOptions" to prefs.textOptions.toMap(),
             "languageOverrides" to prefs.languageOverrides.values.map { it.toMap() },
             "appProfiles" to prefs.appProfiles.values.map { it.toMap() },
@@ -80,6 +84,8 @@ object BackupRestore {
             }
         }
 
+        if ("unlockHigherRate" in root) pending += { prefs.unlockHigherRate = root.bool("unlockHigherRate", prefs.unlockHigherRate) }
+        if ("boostCallerRateScale" in root) pending += { prefs.boostCallerRateScale = root.bool("boostCallerRateScale", prefs.boostCallerRateScale) }
         if ("baseSpeed" in root) pending += { prefs.baseSpeed = root.float("baseSpeed", prefs.baseSpeed) }
         if ("basePitch" in root) pending += { prefs.basePitch = root.float("basePitch", prefs.basePitch) }
         if ("volumePercent" in root) pending += { prefs.volumePercent = root.int("volumePercent", prefs.volumePercent) }
@@ -89,6 +95,18 @@ object BackupRestore {
         if ("clarity" in root) pending += { prefs.clarityPreset = ClarityPreset.fromId(root.str("clarity", prefs.clarityPreset.id)) }
         if ("leveler" in root) pending += { prefs.levelerEnabled = root.bool("leveler", prefs.levelerEnabled) }
         if ("trimSilence" in root) pending += { prefs.trimSilence = root.bool("trimSilence", prefs.trimSilence) }
+        if ("scriptAutoSwitch" in root) pending += { prefs.scriptAutoSwitch = root.bool("scriptAutoSwitch", prefs.scriptAutoSwitch) }
+
+        @Suppress("UNCHECKED_CAST")
+        (root["scriptLanguages"] as? Map<String, Any?>)?.let { langs ->
+            val cleaned = LinkedHashMap<String, String>()
+            for ((script, tag) in langs) {
+                val s = script.trim().uppercase()
+                val t = tag?.toString()?.trim().orEmpty()
+                if (s.isNotEmpty() && t.isNotEmpty()) cleaned[s] = t
+            }
+            pending += { prefs.scriptLanguages = cleaned }
+        }
 
         @Suppress("UNCHECKED_CAST")
         (root["textOptions"] as? Map<String, Any?>)?.let { opts ->
@@ -173,7 +191,7 @@ object BackupRestore {
     }
 
     fun formatNvdaDic(rules: List<DictionaryRule>): String = buildString {
-        appendLine("# Gemini TTS dictionary export (NVDA .dic compatible)")
+        appendLine("# Starling TTS dictionary export (NVDA .dic compatible)")
         for (r in rules) {
             if (r.isCharacter) continue // NVDA .dic has no single-character-only category
             val cs = if (r.caseSensitive) "1" else "0"

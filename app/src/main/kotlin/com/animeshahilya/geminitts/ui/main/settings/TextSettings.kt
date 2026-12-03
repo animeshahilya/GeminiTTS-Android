@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.DigitGroupingMode
+import com.animeshahilya.geminitts.data.PunctuationMode
 import com.animeshahilya.geminitts.data.TextOptions
 import java.util.Locale
 import androidx.compose.runtime.getValue
@@ -164,6 +165,45 @@ internal fun TextSettingsPage(state: UiState, viewModel: MainScreenViewModel) {
         opts.normalizeTechWords
     ) { v ->
         viewModel.updateTextOptions { it.copy(normalizeTechWords = v) }
+    }
+    Text(stringResource(R.string.settings_text_punctuation_mode), style = MaterialTheme.typography.titleSmall)
+    RadioOptionGroup(
+        options = PunctuationMode.entries,
+        isSelected = { it == opts.punctuationMode },
+        onSelect = { mode -> viewModel.updateTextOptions { it.copy(punctuationMode = mode) } },
+        label = { it.label },
+        summary = { it.summary }
+    )
+    SwitchRow(
+        stringResource(R.string.settings_text_interpret_ssml),
+        stringResource(R.string.settings_text_interpret_ssml_summary),
+        opts.interpretSsml
+    ) { v ->
+        viewModel.updateTextOptions { it.copy(interpretSsml = v) }
+    }
+
+    HorizontalDivider()
+    SectionTitle(stringResource(R.string.settings_text_section_chunking))
+    SwitchRow(
+        stringResource(R.string.settings_text_chunk_line_breaks),
+        stringResource(R.string.settings_text_chunk_line_breaks_summary),
+        opts.chunkLineBreaks
+    ) { v ->
+        viewModel.updateTextOptions { it.copy(chunkLineBreaks = v) }
+    }
+    SwitchRow(
+        stringResource(R.string.settings_text_chunk_sentences),
+        stringResource(R.string.settings_text_chunk_sentences_summary),
+        opts.chunkSentences
+    ) { v ->
+        viewModel.updateTextOptions { it.copy(chunkSentences = v) }
+    }
+    SwitchRow(
+        stringResource(R.string.settings_text_short_chunks),
+        stringResource(R.string.settings_text_short_chunks_summary),
+        opts.shortChunks
+    ) { v ->
+        viewModel.updateTextOptions { it.copy(shortChunks = v) }
     }
 
     HorizontalDivider()

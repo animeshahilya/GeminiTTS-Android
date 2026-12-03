@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -26,6 +28,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -47,6 +50,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.animeshahilya.geminitts.R
@@ -261,6 +266,7 @@ fun FactorSlider(
         val stepped = ((v / step).roundToInt() * step).coerceIn(range.start, range.endInclusive)
         return (stepped * 1000f).roundToInt() / 1000f
     }
+    var openExactDialog by remember { mutableStateOf(false) }
     StepSliderRow(
         label = label,
         shown = shown,
@@ -272,8 +278,34 @@ fun FactorSlider(
         onDecrease = { onChange(snap(clamped - step)) },
         onIncrease = { onChange(snap(clamped + step)) },
         onSlide = { raw -> onChange(snap(raw)) },
+        onEditExact = { openExactDialog = true },
         onReset = if (abs(clamped - defaultValue) > 0.01f) { { onChange(defaultValue) } } else null
     )
+    if (openExactDialog) {
+        val minPct = (range.start * 100f).roundToInt()
+        val maxPct = (range.endInclusive * 100f).roundToInt()
+        ExactNumberDialog(
+            label = label,
+            initialText = PercentageInput.formatPercent(clamped),
+            hint = stringResource(
+                R.string.slider_exact_factor_hint,
+                minPct,
+                maxPct,
+                formatFactor(range.start),
+                formatFactor(range.endInclusive)
+            ),
+            errorText = stringResource(
+                R.string.slider_exact_factor_error,
+                minPct,
+                maxPct,
+                formatFactor(range.start),
+                formatFactor(range.endInclusive)
+            ),
+            parse = { raw -> PercentageInput.parseFactor(raw, range.start, range.endInclusive) },
+            onApply = { parsed -> onChange(parsed); openExactDialog = false },
+            onDismiss = { openExactDialog = false }
+        )
+    }
 }
 
 @Composable
@@ -286,6 +318,7 @@ fun PercentSlider(
     onChange: (Int) -> Unit
 ) {
     val clamped = valuePercent.coerceIn(range.first, range.last)
+    var openExactDialog by remember { mutableStateOf(false) }
     StepSliderRow(
         label = label,
         shown = "$clamped%",
@@ -297,8 +330,20 @@ fun PercentSlider(
         onDecrease = { onChange((clamped - step).coerceIn(range.first, range.last)) },
         onIncrease = { onChange((clamped + step).coerceIn(range.first, range.last)) },
         onSlide = { raw -> onChange(((raw / step).roundToInt() * step).coerceIn(range.first, range.last)) },
+        onEditExact = { openExactDialog = true },
         onReset = if (clamped != defaultPercent) { { onChange(defaultPercent) } } else null
     )
+    if (openExactDialog) {
+        ExactNumberDialog(
+            label = label,
+            initialText = "$clamped%",
+            hint = stringResource(R.string.slider_exact_percent_hint, range.first, range.last),
+            errorText = stringResource(R.string.slider_exact_percent_error, range.first, range.last),
+            parse = { raw -> PercentageInput.parsePercent(raw, range.first, range.last) },
+            onApply = { parsed -> onChange(parsed); openExactDialog = false },
+            onDismiss = { openExactDialog = false }
+        )
+    }
 }
 
 @Composable
@@ -358,20 +403,29 @@ private fun StepSliderRow(
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
     onSlide: (Float) -> Unit,
+    onEditExact: (() -> Unit)? = null,
     onReset: (() -> Unit)?
 ) {
     val resetDescription = stringResource(R.string.slider_reset_description, label)
+    val editDescription = stringResource(R.string.slider_edit_description, label)
     val decreaseDescription = stringResource(R.string.slider_decrease_description, label)
     val increaseDescription = stringResource(R.string.slider_increase_description, label)
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("$label: $shown", modifier = Modifier.weight(1f))
+            Text("$label: $shown", modifier = Modifier.weight(1f).clearAndSetSemantics {})
+            if (onEditExact != null) {
+                TextButton(
+                    onClick = onEditExact,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        .semantics { contentDescription = editDescription }
+                ) { Text(stringResource(R.string.slider_edit), modifier = Modifier.clearAndSetSemantics {}) }
+            }
             if (onReset != null) {
                 TextButton(
                     onClick = onReset,
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         .semantics { contentDescription = resetDescription }
-                ) { Text(stringResource(R.string.slider_reset)) }
+                ) { Text(stringResource(R.string.slider_reset), modifier = Modifier.clearAndSetSemantics {}) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -380,7 +434,7 @@ private fun StepSliderRow(
                 enabled = canDecrease,
                 modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .semantics { contentDescription = decreaseDescription }
-            ) { Text("−") }
+            ) { Text("−", modifier = Modifier.clearAndSetSemantics {}) }
             Slider(
                 value = value,
                 onValueChange = onSlide,
@@ -396,7 +450,56 @@ private fun StepSliderRow(
                 enabled = canIncrease,
                 modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .semantics { contentDescription = increaseDescription }
-            ) { Text("+") }
+            ) { Text("+", modifier = Modifier.clearAndSetSemantics {}) }
+        }
+    }
+}
+
+@Composable
+private fun <T> ExactNumberDialog(
+    label: String,
+    initialText: String,
+    hint: String,
+    errorText: String,
+    parse: (String) -> T?,
+    onApply: (T) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var text by remember(initialText) { mutableStateOf(initialText) }
+    var submittedInvalid by remember { mutableStateOf(false) }
+    val parsed = parse(text)
+    val submit = {
+        val value = parse(text)
+        if (value != null) onApply(value) else submittedInvalid = true
+    }
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = label,
+        confirmButton = {
+            TextButton(onClick = submit, enabled = parsed != null) {
+                Text(stringResource(R.string.slider_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it; submittedInvalid = false },
+                singleLine = true,
+                isError = (submittedInvalid || text.isNotBlank()) && parsed == null,
+                supportingText = if ((submittedInvalid || text.isNotBlank()) && parsed == null) {
+                    { Text(errorText) }
+                } else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

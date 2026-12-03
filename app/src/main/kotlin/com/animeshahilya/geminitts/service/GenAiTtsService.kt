@@ -19,17 +19,23 @@ import android.text.style.TtsSpan
 import android.util.Log
 import com.animeshahilya.geminitts.audio.LeadingSilenceTrimmer
 import com.animeshahilya.geminitts.audio.PcmProcessor
+import com.animeshahilya.geminitts.audio.UtteranceOutput
 import com.animeshahilya.geminitts.data.AudioCache
 import com.animeshahilya.geminitts.data.GenAiVoices
+import com.animeshahilya.geminitts.data.ReadingStyle
 import com.animeshahilya.geminitts.data.RecentSpeech
+import com.animeshahilya.geminitts.data.ScriptDetection
+import com.animeshahilya.geminitts.data.TextOptions
 import com.animeshahilya.geminitts.data.TextPipeline
+import com.animeshahilya.geminitts.data.TextPiece
 import com.animeshahilya.geminitts.data.TextPreset
 import com.animeshahilya.geminitts.data.TtsPrefs
 import com.animeshahilya.geminitts.data.VoiceEntry
+import com.animeshahilya.geminitts.data.VoicePlan
 import com.animeshahilya.geminitts.data.iso3Country
 import com.animeshahilya.geminitts.data.iso3Language
 import com.animeshahilya.geminitts.data.resolveVoicePlan
-import com.animeshahilya.geminitts.data.splitForPauses
+import com.animeshahilya.geminitts.data.splitForPausesWithRanges
 import com.animeshahilya.geminitts.engine.PlatformSynth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +79,7 @@ class GenAiTtsService : TextToSpeechService() {
         cache = AudioCache.get(this)
         synth = PlatformSynth(this)
         wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GeminiTts:synthesis")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "StarlingTts:synthesis")
         super.onCreate()
         scope.launch {
             fun warmUp(): Boolean {
@@ -157,6 +163,15 @@ class GenAiTtsService : TextToSpeechService() {
         super.onTrimMemory(level)
         @Suppress("DEPRECATION")
         if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) cache.trimMemory()
+        @Suppress("DEPRECATION")
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE) synth.releaseIdle()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        cache.trimMemory()
+        synth.releaseIdle()
     }
 
     override fun onSynthesizeText(request: SynthesisRequest?, callback: SynthesisCallback?) {
@@ -184,7 +199,7 @@ class GenAiTtsService : TextToSpeechService() {
         val reqLang = wholeLocale?.iso3Language() ?: request.language
         val reqCountry = wholeLocale?.iso3Country() ?: request.country
 
-        val plan = resolveVoicePlan(
+        val basePlan = resolveVoicePlan(
             voices = prefs.voices,
             globalVoiceId = prefs.voiceId,
             appVoiceId = appProfile?.voiceId,
@@ -196,97 +211,149 @@ class GenAiTtsService : TextToSpeechService() {
             defaultLocale = GenAiVoices.DEFAULT_LOCALE,
             isInternalCaller = caller == null
         )
-        val language = plan.language
-        val langOverride = prefs.languageOverrideFor(language)
-        val voice = plan.firstInstalled { synth.installedVoice(it.name) }
-
-        plan.wanted?.let { wanted ->
-            val using = voice?.name?.removeSuffix("-local")
-            if (!using.equals(wanted.name, ignoreCase = true)) downloadLater(wanted)
-        }
 
         val style = prefs.style(appProfile?.styleId)
         val isExternalCaller = caller != null
-        val callerRate = if ((isExternalCaller && prefs.lockSpeed) || request.speechRate <= 0) 1f else request.speechRate / 100f
+        val rawCallerRate = if ((isExternalCaller && prefs.lockSpeed) || request.speechRate <= 0) 1f else request.speechRate / 100f
+        val callerRate = if (isExternalCaller && !prefs.lockSpeed) prefs.scaleCallerRate(rawCallerRate) else rawCallerRate
         val callerPitch = if ((isExternalCaller && prefs.lockPitch) || request.pitch <= 0) 1f else request.pitch / 100f
         val callerVolume = if (isExternalCaller && prefs.lockVolume) 1f else readVolumeParam(request.params)
-
-        val effectiveSpeed = (callerRate * prefs.baseSpeed * style.speed *
-            (langOverride?.speed ?: 1f) * (appProfile?.speed ?: 1f)).coerceIn(0.25f, 4f)
-        val effectivePitch = (callerPitch * prefs.basePitch * style.pitch *
-            (langOverride?.pitch ?: 1f) * (appProfile?.pitch ?: 1f)).coerceIn(0.25f, 4f)
-        val effectiveVolume = (callerVolume * (prefs.volumePercent / 100f) *
-            (langOverride?.volume ?: 1f) * (appProfile?.volume ?: 1f)).coerceIn(0f, 2f)
-
         val textOpts = prefs.textOptions.applyAppPreset(appProfile?.textPreset ?: TextPreset.INHERIT)
-        // A bug in text cleanup must never silence the screen reader: read the original text instead.
-        val text = runCatching { TextPipeline.process(rawText, textOpts, prefs.dictionary, language.toLanguageTag()) }
-            .onFailure { Log.e(TAG, "Text cleanup failed, reading the text as sent", it) }
-            .getOrDefault(rawText)
-        if (text.isBlank()) {
-            if (!cancelled()) {
-                runCatching { PcmProcessor(callback, cancelled).finish() }
-                    .onFailure { fail(callback, cancelled) }
-            }
-            return
-        }
-        val isSingleChar = prefs.levelerEnabled && TextPipeline.isSingleCharacter(text)
 
-        Log.d(
-            TAG,
-            "request ${reqLang}-${reqCountry} ${request.voiceName ?: ""} (caller=${caller ?: "self"}) -> " +
-                "${voice?.name ?: "standard ${language.toLanguageTag()} voice"} speed=$effectiveSpeed vol=$effectiveVolume"
-        )
-
-        val hasSpans = text is Spanned && text.getSpans(0, text.length, TtsSpan::class.java).isNotEmpty()
         if (synth.engineVersion != 0L && synth.engineVersion != prefs.engineVersion) {
             cache.clear()
             prefs.engineVersion = synth.engineVersion
         }
-        val key = if (voice != null && prefs.cacheEnabled && !hasSpans) {
-            cache.key(
-                text.toString(),
-                "${voice.name}|${synth.engineVersion}|${style.sentencePauseMs}|${style.paragraphPauseMs}|${textOpts.fingerprint}|${prefs.trimSilence}"
-            )
-        } else null
         if (cancelled()) return
-        val recentText = if (caller != null) text else null
-        val cachedClip = key?.let { cache.get(it) }
-        val out = PcmProcessor(
-            callback = callback,
-            isCancelled = cancelled,
-            speed = effectiveSpeed,
-            pitch = effectivePitch,
-            volume = effectiveVolume,
-            clarity = prefs.clarityPreset,
-            leveler = prefs.levelerEnabled,
-            trimLeadingSilence = prefs.trimSilence && cachedClip == null,
-            isSingleChar = isSingleChar
-        )
-        val pieces = if (cachedClip == null) {
-            runCatching { splitForPauses(text, style) }.getOrElse { listOf(text to 0) }
-        } else emptyList()
+
+        val runs = buildSpeechRuns(rawText, basePlan, wholeLocale)
+        val output = UtteranceOutput(callback, cancelled)
+        var recentRecorded = false
+        fun recordOnce(textForRecent: CharSequence) {
+            if (!recentRecorded && caller != null) {
+                RecentSpeech.record(prefs, textForRecent)
+                recentRecorded = true
+            }
+        }
 
         val prevPriority = Process.getThreadPriority(Process.myTid())
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO) }
-        wakeLock.acquire() // reference-counted; released in finally, bounded by MAX_UTTERANCE_MS
+        wakeLock.acquire(MAX_UTTERANCE_MS) // reference-counted; released in finally, bounded by MAX_UTTERANCE_MS
         val startedAt = SystemClock.elapsedRealtime()
         try {
-            if (cachedClip != null) {
-                out.start(cachedClip.sampleRate, cachedClip.channels)
-                out.pcm(cachedClip.pcm)
-                if (recentText != null) RecentSpeech.record(prefs, recentText)
-                out.finish(cachedClip.sampleRate)
-                Log.d(TAG, "cache hit, ${voice?.name}, ${SystemClock.elapsedRealtime() - startedAt} ms")
-                return
+            var finalResult = PlatformSynth.Result.DONE
+            val multiRun = runs.size > 1
+            for ((runIdx, run) in runs.withIndex()) {
+                if (cancelled()) {
+                    finalResult = PlatformSynth.Result.CANCELLED
+                    break
+                }
+                val runPlan = if (runIdx == 0 && run.locale == basePlan.language) {
+                    basePlan
+                } else {
+                    resolveVoicePlan(
+                        voices = prefs.voices,
+                        globalVoiceId = prefs.voiceId,
+                        appVoiceId = appProfile?.voiceId,
+                        langOverrideLookup = { locale -> prefs.languageOverrideFor(locale)?.voiceId },
+                        wholeLocale = run.locale,
+                        reqLang = run.locale.iso3Language(),
+                        reqCountry = run.locale.iso3Country(),
+                        requestedVoiceName = if (run.locale == basePlan.language) request.voiceName else null,
+                        defaultLocale = GenAiVoices.DEFAULT_LOCALE,
+                        isInternalCaller = caller == null
+                    )
+                }
+                val language = runPlan.language
+                val langOverride = prefs.languageOverrideFor(language)
+                val voice = runPlan.firstInstalled { synth.installedVoice(it.name) }
+
+                runPlan.wanted?.let { wanted ->
+                    val using = voice?.name?.removeSuffix("-local")
+                    if (!using.equals(wanted.name, ignoreCase = true)) downloadLater(wanted)
+                }
+
+                val effectiveSpeed = (callerRate * prefs.baseSpeed * style.speed *
+                    (langOverride?.speed ?: 1f) * (appProfile?.speed ?: 1f)).coerceIn(0.25f, prefs.maxEffectiveSpeed)
+                val effectivePitch = (callerPitch * prefs.basePitch * style.pitch *
+                    (langOverride?.pitch ?: 1f) * (appProfile?.pitch ?: 1f)).coerceIn(0.25f, 4f)
+                val effectiveVolume = (callerVolume * (prefs.volumePercent / 100f) *
+                    (langOverride?.volume ?: 1f) * (appProfile?.volume ?: 1f)).coerceIn(0f, 2f)
+
+                val runRaw = if (!multiRun && run.start == 0 && run.end == rawText.length) {
+                    rawText
+                } else {
+                    rawText.subSequence(run.start, run.end)
+                }
+                val text = runCatching { TextPipeline.process(runRaw, textOpts, prefs.dictionary, language.toLanguageTag()) }
+                    .onFailure { Log.e(TAG, "Text cleanup failed, reading the text as sent", it) }
+                    .getOrDefault(runRaw)
+                if (text.isBlank()) continue
+
+                val isSingleChar = !multiRun && prefs.levelerEnabled && TextPipeline.isSingleCharacter(text)
+                Log.d(
+                    TAG,
+                    "request ${reqLang}-${reqCountry} ${request.voiceName ?: ""} (caller=${caller ?: "self"}) -> " +
+                        "${voice?.name ?: "standard ${language.toLanguageTag()} voice"} speed=$effectiveSpeed vol=$effectiveVolume"
+                )
+
+                val hasSpans = text is Spanned && text.getSpans(0, text.length, TtsSpan::class.java).isNotEmpty()
+                val key = if (voice != null && prefs.cacheEnabled && !hasSpans) {
+                    cache.key(
+                        text.toString(),
+                        "${voice.name}|${synth.engineVersion}|${style.sentencePauseMs}|${style.paragraphPauseMs}|${textOpts.fingerprint}|${prefs.trimSilence}"
+                    )
+                } else null
+                val cachedClip = key?.let { cache.get(it) }
+                val segCallback = output.openSegment(run.start, run.end, text.length)
+                val out = PcmProcessor(
+                    callback = segCallback,
+                    isCancelled = cancelled,
+                    speed = effectiveSpeed,
+                    pitch = effectivePitch,
+                    volume = effectiveVolume,
+                    clarity = prefs.clarityPreset,
+                    leveler = prefs.levelerEnabled,
+                    trimLeadingSilence = prefs.trimSilence && cachedClip == null,
+                    isSingleChar = isSingleChar
+                )
+                if (cachedClip != null) {
+                    out.start(cachedClip.sampleRate, cachedClip.channels)
+                    out.pcm(cachedClip.pcm)
+                    recordOnce(if (multiRun) rawText else text)
+                    out.finish(cachedClip.sampleRate)
+                    Log.d(TAG, "cache hit, ${voice?.name}, ${SystemClock.elapsedRealtime() - startedAt} ms")
+                    continue
+                }
+
+                val maxChunk = if (textOpts.shortChunks) ReadingStyle.SHORT_CHUNK_MAX_CHARS else ReadingStyle.DEFAULT_MAX_CHUNK_CHARS
+                val pieces = runCatching {
+                    splitForPausesWithRanges(
+                        text = text,
+                        style = style,
+                        splitLineBreaks = style.addsPauses || textOpts.chunkLineBreaks,
+                        splitSentences = style.addsPauses || textOpts.chunkSentences,
+                        maxChunkChars = maxChunk
+                    )
+                }.getOrElse { listOf(TextPiece(text, 0, 0, text.length)) }
+
+                finalResult = speak(pieces, voice, language, out, cancelled, key) {
+                    recordOnce(if (multiRun) rawText else text)
+                }
+                if (finalResult == PlatformSynth.Result.FAILED && voice != null && !out.started && !cancelled()) {
+                    Log.w(TAG, "GenAI voice ${voice.name} failed, using the standard ${language.toLanguageTag()} voice")
+                    synth.forget()
+                    finalResult = speak(pieces, null, language, out, cancelled, null) {
+                        recordOnce(if (multiRun) rawText else text)
+                    }
+                }
+                if (finalResult != PlatformSynth.Result.DONE) break
             }
-            var result = speak(pieces, voice, language, out, cancelled, key, recentText)
-            if (result == PlatformSynth.Result.FAILED && voice != null && !out.started && !cancelled()) {
-                Log.w(TAG, "GenAI voice ${voice.name} failed, using the standard ${language.toLanguageTag()} voice")
-                synth.forget()
-                result = speak(pieces, null, language, out, cancelled, null, recentText)
+            when (finalResult) {
+                PlatformSynth.Result.DONE -> output.finish()
+                PlatformSynth.Result.FAILED -> fail(callback, cancelled)
+                PlatformSynth.Result.CANCELLED -> Unit
             }
-            if (result == PlatformSynth.Result.FAILED) fail(callback, cancelled)
         } catch (_: InterruptedIOException) {
             // Stopped by the caller.
         } catch (e: Exception) {
@@ -296,6 +363,72 @@ class GenAiTtsService : TextToSpeechService() {
             if (wakeLock.isHeld) wakeLock.release()
             runCatching { Process.setThreadPriority(prevPriority) }
         }
+    }
+
+    private data class SpeechRun(val start: Int, val end: Int, val locale: Locale)
+
+    private fun buildSpeechRuns(rawText: CharSequence, basePlan: VoicePlan, wholeLocale: Locale?): List<SpeechRun> {
+        if (!prefs.scriptAutoSwitch || wholeLocale != null || TextPipeline.looksLikeSsml(rawText)) {
+            return listOf(SpeechRun(0, rawText.length, basePlan.language))
+        }
+        val scriptRuns = ScriptDetection.segment(rawText)
+        if (scriptRuns.size <= 1) {
+            val single = scriptRuns.firstOrNull()
+            val loc = if (single == null || single.isNeutral) {
+                basePlan.language
+            } else {
+                resolveRunLocale(single.script, basePlan.language) ?: basePlan.language
+            }
+            return listOf(SpeechRun(0, rawText.length, loc))
+        }
+        val merged = ArrayList<SpeechRun>(scriptRuns.size)
+        for (sr in scriptRuns) {
+            val loc = if (sr.isNeutral) {
+                merged.lastOrNull()?.locale ?: basePlan.language
+            } else {
+                resolveRunLocale(sr.script, basePlan.language) ?: basePlan.language
+            }
+            val prev = merged.lastOrNull()
+            if (prev != null && prev.locale == loc) {
+                merged[merged.lastIndex] = prev.copy(end = sr.end)
+            } else {
+                merged.add(SpeechRun(sr.start, sr.end, loc))
+            }
+        }
+        return merged.ifEmpty { listOf(SpeechRun(0, rawText.length, basePlan.language)) }
+    }
+
+    private fun resolveRunLocale(script: String, activeLocale: Locale): Locale? {
+        if (ScriptDetection.localeUsesScript(activeLocale, script)) return null
+        val scriptPrefs = prefs.scriptLanguages
+        val devLocales = deviceLocales()
+        val availLocales = prefs.voices.map { it.locale }.distinct()
+        val installed = ScriptDetection.resolveLocaleForScript(
+            script = script,
+            activeLocale = activeLocale,
+            scriptLanguages = scriptPrefs,
+            deviceLocales = devLocales,
+            availableLocales = availLocales,
+            isSupported = { loc -> prefs.voiceFor(loc)?.let { synth.installedVoice(it.name) != null } == true }
+        )
+        if (installed != null) return installed
+        val candidates = ScriptDetection.candidateTagsForScript(script)
+        return ScriptDetection.resolveLocaleForScript(
+            script = script,
+            activeLocale = activeLocale,
+            scriptLanguages = scriptPrefs,
+            deviceLocales = devLocales,
+            availableLocales = availLocales,
+            isSupported = { loc ->
+                availLocales.any { it.language.equals(loc.language, ignoreCase = true) } ||
+                    candidates.any { it.equals(loc.toLanguageTag(), true) || it.startsWith("${loc.language}-", true) }
+            }
+        )
+    }
+
+    private fun deviceLocales(): List<Locale> {
+        val list = resources.configuration.locales
+        return List(list.size()) { idx -> list[idx] }
     }
 
     /** Downloads [entry] in the background, once per voice while the service runs, if the user allows it. */
@@ -308,15 +441,15 @@ class GenAiTtsService : TextToSpeechService() {
         }
     }
 
-    /** Synthesizes each piece in turn, with the style's silence after it. */
+    /** Synthesizes each piece in turn, with the style's silence after it, forwarding word range markers. */
     private fun speak(
-        pieces: List<Pair<CharSequence, Int>>,
+        pieces: List<TextPiece>,
         voice: Voice?,
         language: Locale,
         out: PcmProcessor,
         cancelled: () -> Boolean,
         key: String?,
-        recordText: CharSequence? = null
+        onFirstAudio: () -> Unit
     ): PlatformSynth.Result {
         var sampleRate = 24_000
         var channels = 1
@@ -325,9 +458,9 @@ class GenAiTtsService : TextToSpeechService() {
         fun emit(bytes: ByteArray) {
             out.start(sampleRate, channels)
             out.pcm(bytes)
-            if (!recorded && recordText != null) {
+            if (!recorded) {
                 // Only record speech whose audio actually reached the callback.
-                RecentSpeech.record(prefs, recordText)
+                onFirstAudio()
                 recorded = true
             }
             keep?.let { if (it.size() + bytes.size > AudioCache.MAX_ENTRY_BYTES) keep = null else it.write(bytes) }
@@ -343,9 +476,8 @@ class GenAiTtsService : TextToSpeechService() {
                 result = PlatformSynth.Result.FAILED
                 break
             }
-            val (text, pauseMs) = piece
             if (index > 0) out.resetLeadingTrim()
-            result = synth.synthesize(text, voice, language, cancelled) { event ->
+            result = synth.synthesize(piece.text, voice, language, cancelled) { event ->
                 when (event) {
                     is PlatformSynth.Event.Begin -> {
                         if (event.format != AudioFormat.ENCODING_PCM_16BIT) {
@@ -365,12 +497,19 @@ class GenAiTtsService : TextToSpeechService() {
                         audioBytes += event.bytes.size
                         emit(event.bytes)
                     }
+                    is PlatformSynth.Event.Range -> {
+                        out.rangeStart(
+                            rawFrame = event.frame,
+                            start = piece.localStart + event.start,
+                            end = piece.localStart + event.end
+                        )
+                    }
                     else -> Unit
                 }
             }
             if (result != PlatformSynth.Result.DONE) break
-            if (pauseMs > 0 && out.started) {
-                val pauseFrames = (sampleRate.toLong() * pauseMs / 1000L).toInt().coerceAtLeast(0)
+            if (piece.pauseMs > 0 && out.started) {
+                val pauseFrames = (sampleRate.toLong() * piece.pauseMs / 1000L).toInt().coerceAtLeast(0)
                 if (pauseFrames > 0) emit(ByteArray(pauseFrames * channels * 2))
             }
         }

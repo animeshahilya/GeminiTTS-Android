@@ -15,6 +15,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.DigitGroupingMode
+import com.animeshahilya.geminitts.data.PunctuationMode
 import kotlinx.coroutines.delay
 
 @Composable
@@ -44,7 +45,10 @@ internal fun SettingsHub(state: UiState, viewModel: MainScreenViewModel, onNavig
         if (opts.silenceSymbols) stringResource(R.string.settings_hub_feature_silenced_symbols) else null,
         if (opts.splitCamelCase) stringResource(R.string.settings_hub_feature_code_split) else null,
         if (opts.shortenUrls) stringResource(R.string.settings_hub_feature_short_urls) else null,
-        if (opts.normalizeTechWords) stringResource(R.string.settings_hub_feature_tech_words) else null
+        if (opts.normalizeTechWords) stringResource(R.string.settings_hub_feature_tech_words) else null,
+        if (opts.punctuationMode == PunctuationMode.SPEAK_ALL) stringResource(R.string.settings_hub_feature_punctuation_all) else null,
+        if (!opts.interpretSsml) stringResource(R.string.settings_hub_feature_literal_ssml) else null,
+        if (opts.chunkLineBreaks || opts.chunkSentences || opts.shortChunks) stringResource(R.string.settings_hub_feature_chunking) else null
     )
     val textSummary = if (textFeatures.isEmpty()) {
         stringResource(R.string.settings_hub_text_standard)

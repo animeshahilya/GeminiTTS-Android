@@ -141,7 +141,7 @@ fun MainScreen(viewModel: MainScreenViewModel = viewModel()) {
                             state = state,
                             viewModel = viewModel,
                             onNavigate = { settingsPage = it },
-                            onExportBackup = { exportBackupLauncher.launch("gemini-tts-backup.json") },
+                            onExportBackup = { exportBackupLauncher.launch("starling-tts-backup.json") },
                             onImportBackup = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) }
                         )
                     }
@@ -159,7 +159,7 @@ fun MainScreen(viewModel: MainScreenViewModel = viewModel()) {
                                 state = state,
                                 viewModel = viewModel,
                                 onImportDic = { importDicLauncher.launch(arrayOf("*/*")) },
-                                onExportDic = { exportDicLauncher.launch("gemini-tts-dictionary.dic") },
+                                onExportDic = { exportDicLauncher.launch("starling-tts-dictionary.dic") },
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .semantics { paneTitle = tabs[tab] }

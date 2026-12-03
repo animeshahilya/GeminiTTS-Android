@@ -76,6 +76,11 @@ object TextPipeline {
     )
 
     private val EMAIL_RANGE = Regex("""(?<![\p{L}\p{N}_@./-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[a-z]{2,}\b""", RegexOption.IGNORE_CASE)
+    private val SSML_ROOT_OPEN = Regex("""(?is)^(\s*(?:<\?xml[^>]*>\s*)?)<(speak(?=\s|>|/))""")
+    private val SSML_AUDIO_TAG = Regex("""(?is)<audio\b[^>]*>.*?</audio>|<audio\b[^>]*/?>""")
+
+    /** Returns true when [text] is rooted in an XML `<speak>` SSML envelope. */
+    fun looksLikeSsml(text: CharSequence): Boolean = SSML_ROOT_OPEN.containsMatchIn(text)
 
     fun process(
         text: CharSequence,
@@ -110,9 +115,29 @@ object TextPipeline {
         // 3. User dictionary (with single-character/Indic-cluster handling).
         val afterDict = dictionary.apply(editor.result(), languageTag)
         val singleChar = isSingleCharacter(afterDict)
-        if (singleChar) return afterDict
+        if (singleChar) {
+            if (options.punctuationMode == PunctuationMode.SPEAK_ALL) {
+                val spoken = SpokenSymbols.spokenSpellToken(afterDict.toString())
+                if (spoken != afterDict.toString()) return spoken
+            }
+            return afterDict
+        }
 
         val work = SpanEditor(afterDict)
+
+        // 3b. SSML handling: either preserve clean SSML (stripping problematic <audio> tags)
+        // or neutralize the <speak> root so tags/text read literally instead of being swallowed.
+        if (looksLikeSsml(work.current)) {
+            if (options.interpretSsml) {
+                work.replaceMatches(SSML_AUDIO_TAG, protectTtsSpans = true) { " " }
+                // Avoid corrupting XML markup with Markdown/symbol stripping/spoken punctuation.
+                return work.result()
+            } else {
+                work.replaceMatches(SSML_ROOT_OPEN, protectTtsSpans = false) { m ->
+                    "${m.groupValues[1]}< ${m.groupValues[2]}"
+                }
+            }
+        }
 
         // 4. Chat/Markdown/Tech/Code normalizations (URL shortening runs after numbers & CamelCase so URL tokens don't get altered).
         val englishOrUnset = languageTag.isEmpty() || languageTag.startsWith("en", ignoreCase = true)
@@ -145,6 +170,11 @@ object TextPipeline {
         }
         if (options.silenceSymbols && options.silencedSymbols.isNotEmpty()) {
             silenceFormattingSymbols(work, options.silencedSymbols)
+        }
+
+        // 7. Optional full punctuation reading (after repeat collapse and explicit silence filters).
+        if (options.punctuationMode == PunctuationMode.SPEAK_ALL) {
+            SpokenSymbols.speakAllPunctuation(work)
         }
 
         return work.result()

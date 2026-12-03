@@ -61,13 +61,43 @@ class PcmProcessorTest {
 
     /** Every speed TalkBack offers, with odd chunk sizes like the engine sends (the 1.53x crash). */
     @Test fun speedsScaleLength() {
-        for (speed in listOf(0.5f, 0.75f, 1.25f, 1.53f, 1.75f, 2f, 2.5f, 3f, 4f)) {
+        for (speed in listOf(0.5f, 0.75f, 1.25f, 1.53f, 1.75f, 2f, 2.5f, 3f, 4f, 6f, 8f)) {
             for (chunk in listOf(482, 3000, 7107 * 2, 48_000)) {
                 val ratio = run(speed, chunk).bytes / 48_000f
                 val expected = 1f / speed
                 assertTrue("speed $speed chunk $chunk ratio $ratio", ratio in expected * 0.9f..expected * 1.1f)
             }
         }
+    }
+
+    @Test fun rangeStartScalesByTrimAndSpeed() {
+        val ranges = mutableListOf<Triple<Int, Int, Int>>()
+        val cb = object : SynthesisCallback {
+            override fun getMaxBufferSize() = 4096
+            override fun start(sampleRateInHz: Int, audioFormat: Int, channelCount: Int) = 0
+            override fun audioAvailable(buffer: ByteArray, offset: Int, length: Int) = 0
+            override fun done() = 0
+            override fun error() {}
+            override fun error(errorCode: Int) {}
+            override fun hasStarted() = true
+            override fun hasFinished() = false
+            override fun rangeStart(markerInFrames: Int, start: Int, end: Int) {
+                ranges += Triple(markerInFrames, start, end)
+            }
+        }
+        val p = PcmProcessor(cb, { false }, speed = 2f, trimLeadingSilence = true)
+        p.start(24_000, 1)
+        // Feed 4,800 quiet frames (200 ms) followed by loud tone so leadTrimmer drops ~180–192 ms.
+        p.pcm(ByteArray(4800 * 2))
+        p.pcm(tone())
+        p.rangeStart(rawFrame = 12_000, start = 4, end = 9)
+        p.finish()
+        assertEquals(1, ranges.size)
+        val marker = ranges[0].first
+        // ~4608 frames trimmed; remaining ~7392 frames at 2x speed -> ~3696 output frames.
+        assertTrue("Expected marker in 3400..4100, got $marker", marker in 3400..4100)
+        assertEquals(4, ranges[0].second)
+        assertEquals(9, ranges[0].third)
     }
 
     /** Collects the output so its frequency can be measured from zero crossings. */

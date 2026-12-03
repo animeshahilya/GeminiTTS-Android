@@ -84,6 +84,8 @@ data class UiState(
     val styleId: String = ReadingStyle.STANDARD,
     val customStyle: ReadingStyle = ReadingStyle.custom(1f, 1f, 0, 0),
     val baseSpeed: Float = 1f,
+    val unlockHigherRate: Boolean = false,
+    val boostCallerRateScale: Boolean = false,
     val basePitch: Float = 1f,
     val volumePercent: Int = 100,
     val lockSpeed: Boolean = false,
@@ -96,6 +98,8 @@ data class UiState(
     val rules: List<DictionaryRule> = emptyList(),
     val cacheEnabled: Boolean = true,
     val autoDownload: Boolean = true,
+    val scriptAutoSwitch: Boolean = true,
+    val scriptLanguages: Map<String, String> = emptyMap(),
     val cachedPhrases: Int = 0,
     val cachedBytes: Long = 0,
     val sleepStopAtMs: Long = 0L,
@@ -217,9 +221,13 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         rules = prefs.rules,
         cacheEnabled = prefs.cacheEnabled,
         autoDownload = prefs.autoDownload,
+        scriptAutoSwitch = prefs.scriptAutoSwitch,
+        scriptLanguages = prefs.scriptLanguages,
         styleId = prefs.styleId,
         customStyle = prefs.customStyle,
         baseSpeed = prefs.baseSpeed,
+        unlockHigherRate = prefs.unlockHigherRate,
+        boostCallerRateScale = prefs.boostCallerRateScale,
         basePitch = prefs.basePitch,
         volumePercent = prefs.volumePercent,
         lockSpeed = prefs.lockSpeed,
@@ -337,6 +345,32 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     fun setBaseSpeed(v: Float) {
         prefs.baseSpeed = v
         _state.update { it.copy(baseSpeed = prefs.baseSpeed, activePresetName = prefs.currentPresetName()) }
+    }
+
+    fun setUnlockHigherRate(enabled: Boolean) {
+        prefs.unlockHigherRate = enabled
+        _state.update {
+            it.copy(
+                unlockHigherRate = enabled,
+                baseSpeed = prefs.baseSpeed,
+                activePresetName = prefs.currentPresetName()
+            )
+        }
+    }
+
+    fun setBoostCallerRateScale(enabled: Boolean) {
+        prefs.boostCallerRateScale = enabled
+        _state.update { it.copy(boostCallerRateScale = enabled) }
+    }
+
+    fun setScriptAutoSwitch(enabled: Boolean) {
+        prefs.scriptAutoSwitch = enabled
+        _state.update { it.copy(scriptAutoSwitch = enabled) }
+    }
+
+    fun setScriptLanguage(script: String, localeTag: String?) {
+        prefs.setScriptLanguage(script, localeTag)
+        _state.update { it.copy(scriptLanguages = prefs.scriptLanguages) }
     }
 
     fun setBasePitch(v: Float) {

@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">Gemini TTS</string>
-    <string name="tts_service_label">Gemini TTS</string>
+    <string name="app_name">Starling TTS</string>
+    <string name="tts_service_label">Starling TTS</string>
     <string name="recent_speech_title">Recent speech</string>
     <string name="voice_preset_tile_title">Voice preset</string>
     <string name="attribution_tts_playback">Text-to-speech synthesis and audio playback</string>
@@ -42,6 +42,14 @@
     <string name="clear">Clear</string>
 
     <!-- Shared slider controls -->
+    <string name="slider_edit">Edit</string>
+    <string name="slider_edit_description">Enter exact %1$s</string>
+    <string name="slider_apply">Apply</string>
+    <string name="cancel">Cancel</string>
+    <string name="slider_exact_factor_hint">Enter %1$d%% – %2$d%% or %3$s – %4$s</string>
+    <string name="slider_exact_factor_error">Enter a value between %1$d%% and %2$d%% (or %3$s and %4$s).</string>
+    <string name="slider_exact_percent_hint">Enter %1$d%% – %2$d%%</string>
+    <string name="slider_exact_percent_error">Enter a whole number between %1$d%% and %2$d%%.</string>
     <string name="slider_reset">Reset</string>
     <string name="slider_reset_description">Reset %1$s to default</string>
     <string name="slider_decrease_description">Decrease %1$s</string>

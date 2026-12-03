@@ -4,6 +4,7 @@ import android.media.AudioFormat
 import android.speech.tts.SynthesisCallback
 import java.io.InterruptedIOException
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 /**
  * Feeds 16-bit PCM into a [SynthesisCallback], applying speech rate and pitch with Sonic,
@@ -32,6 +33,10 @@ class PcmProcessor(
     // Sped-up audio drains faster than it arrives; hold the first 250 ms so playback doesn't stutter.
     private var reserve: ByteArray? = null
     private var reserveBytes = 0
+
+    private var outputFramesEmitted = 0L
+    private var pieceBaseOutputFrames = 0L
+    private var pieceDroppedFrames = 0
 
     var started = false
         private set
@@ -74,11 +79,30 @@ class PcmProcessor(
 
     /** Re-arms leading-silence trimming between multi-chunk synthesis pieces. */
     fun resetLeadingTrim() {
-        if (!trimLeadingSilence || !started) return
-        leadTrimmer?.flushIfUnreleased()?.let { leftover ->
-            if (leftover.isNotEmpty()) feedPipeline(leftover, leftover.size)
+        if (!started) return
+        if (trimLeadingSilence) {
+            leadTrimmer?.let { trimmer ->
+                val leftover = trimmer.flushIfUnreleased()
+                if (leftover.isNotEmpty()) feedPipeline(leftover, leftover.size)
+            }
+            leadTrimmer = LeadingSilenceTrimmer(sampleRateHz, channelCount)
         }
-        leadTrimmer = LeadingSilenceTrimmer(sampleRateHz, channelCount)
+        val pendingOut = ((reserveBytes / frameBytes) / speed).toLong() + (sonic?.samplesAvailable()?.toLong() ?: 0L)
+        pieceBaseOutputFrames = outputFramesEmitted + pendingOut
+        pieceDroppedFrames = 0
+    }
+
+    /**
+     * Forwards an engine `rangeStart` marker from raw piece-local PCM frames onto the callback's
+     * output frame timeline after accounting for trimmed leading silence and Sonic speed scaling.
+     */
+    fun rangeStart(rawFrame: Int, start: Int, end: Int) {
+        if (!started || finished || end <= start) return
+        val dropped = leadTrimmer?.droppedFrames ?: pieceDroppedFrames
+        val postTrim = (rawFrame - dropped).coerceAtLeast(0)
+        val scaled = (postTrim / speed).roundToLong()
+        val marker = (pieceBaseOutputFrames + scaled).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        callback.rangeStart(marker, start, end)
     }
 
     private fun checkCancelled() {
@@ -90,7 +114,10 @@ class PcmProcessor(
         checkCancelled()
         val input = leadTrimmer?.let { trimmer ->
             val filtered = trimmer.filter(bytes, bytes.size)
-            if (trimmer.released) leadTrimmer = null
+            if (trimmer.released) {
+                pieceDroppedFrames = trimmer.droppedFrames
+                leadTrimmer = null
+            }
             filtered
         } ?: bytes
         val length = (input.size / frameBytes) * frameBytes
@@ -140,7 +167,7 @@ class PcmProcessor(
             // Copy into buffer so cached PCM arrays passed to pcm() are never mutated in place.
             System.arraycopy(bytes, offset + sent, buffer, 0, chunk)
             opt.process(buffer, 0, chunk)
-            callback.audioAvailable(buffer, 0, chunk)
+            sendAudio(buffer, 0, chunk)
             sent += chunk
         }
     }
@@ -150,7 +177,7 @@ class PcmProcessor(
         while (sent < length) {
             checkCancelled()
             val chunk = minOf(buffer.size, length - sent)
-            callback.audioAvailable(bytes, offset + sent, chunk)
+            sendAudio(bytes, offset + sent, chunk)
             sent += chunk
         }
     }
@@ -162,8 +189,13 @@ class PcmProcessor(
             val read = activeSonic.readBytesFromStream(buffer, buffer.size)
             if (read <= 0) break
             opt?.process(buffer, 0, read)
-            callback.audioAvailable(buffer, 0, read)
+            sendAudio(buffer, 0, read)
         }
+    }
+
+    private fun sendAudio(bytes: ByteArray, offset: Int, length: Int) {
+        callback.audioAvailable(bytes, offset, length)
+        outputFramesEmitted += length / frameBytes
     }
 
     /** Plays out any held reserve/pre-roll, applies trailing fade, and ends the utterance. */

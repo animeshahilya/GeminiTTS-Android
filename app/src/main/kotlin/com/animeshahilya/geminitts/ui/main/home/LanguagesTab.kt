@@ -11,14 +11,18 @@ import com.animeshahilya.geminitts.ui.main.MainScreenViewModel
 import com.animeshahilya.geminitts.ui.main.ModelStatus
 import com.animeshahilya.geminitts.ui.main.UiState
 import com.animeshahilya.geminitts.ui.main.VoiceChoice
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,13 +34,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.animeshahilya.geminitts.R
 import com.animeshahilya.geminitts.data.LanguageOverride
+import com.animeshahilya.geminitts.data.ScriptDetection
 import com.animeshahilya.geminitts.data.label
 import java.util.Locale
 import androidx.compose.runtime.getValue
@@ -57,6 +65,89 @@ fun LanguagesTab(state: UiState, viewModel: MainScreenViewModel) {
         state.autoDownload,
         viewModel::setAutoDownload
     )
+    SwitchRow(
+        stringResource(R.string.home_script_auto_switch_title),
+        stringResource(R.string.home_script_auto_switch_summary),
+        state.scriptAutoSwitch,
+        viewModel::setScriptAutoSwitch
+    )
+    if (state.scriptAutoSwitch) {
+        var scriptsExpanded by rememberSaveable { mutableStateOf(false) }
+        val stateDesc = if (scriptsExpanded) stringResource(R.string.tts_state_expanded) else stringResource(R.string.tts_state_collapsed)
+        val toggleLabel = if (scriptsExpanded) stringResource(R.string.home_hide) else stringResource(R.string.home_show)
+        val cardDesc = stringResource(R.string.home_script_defaults_description)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
+                        .clickable { scriptsExpanded = !scriptsExpanded }
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Button
+                            stateDescription = stateDesc
+                            contentDescription = cardDesc
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.home_script_defaults_title), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.home_script_defaults_summary), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(toggleLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                if (scriptsExpanded) {
+                    val autoLabel = stringResource(R.string.home_script_auto)
+                    Column(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ScriptDetection.SHARED_SCRIPTS.forEach { script ->
+                            val scriptTitle = when (script) {
+                                ScriptDetection.SCRIPT_LATIN -> stringResource(R.string.home_script_latin)
+                                ScriptDetection.SCRIPT_CYRILLIC -> stringResource(R.string.home_script_cyrillic)
+                                ScriptDetection.SCRIPT_ARABIC -> stringResource(R.string.home_script_arabic)
+                                ScriptDetection.SCRIPT_DEVANAGARI -> stringResource(R.string.home_script_devanagari)
+                                ScriptDetection.SCRIPT_HAN -> stringResource(R.string.home_script_han)
+                                ScriptDetection.SCRIPT_BENGALI -> stringResource(R.string.home_script_bengali)
+                                else -> script
+                            }
+                            val matchingAvailable = state.languages
+                                .map { it.locale }
+                                .filter { ScriptDetection.localeUsesScript(it, script) }
+                            val extras = ScriptDetection.candidateTagsForScript(script)
+                                .map(Locale::forLanguageTag)
+                                .filter { cand ->
+                                    matchingAvailable.none { it.toLanguageTag().equals(cand.toLanguageTag(), true) }
+                                }
+                            val options = listOf<Locale?>(null) + (matchingAvailable + extras)
+                            val selectedTag = state.scriptLanguages[script]
+                            val selectedLabel = if (selectedTag.isNullOrBlank()) {
+                                autoLabel
+                            } else {
+                                Locale.forLanguageTag(selectedTag).label()
+                            }
+                            DropdownSelector(
+                                label = stringResource(R.string.home_script_label, scriptTitle, selectedLabel),
+                                options = options,
+                                itemLabel = { it?.label() ?: autoLabel },
+                                onSelect = { viewModel.setScriptLanguage(script, it?.toLanguageTag()) },
+                                isSelected = { loc ->
+                                    if (loc == null) selectedTag.isNullOrBlank()
+                                    else loc.toLanguageTag().equals(selectedTag, true)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
     if (state.loading) Text(stringResource(R.string.home_looking_for_languages))
 
     state.languages.forEach { row ->

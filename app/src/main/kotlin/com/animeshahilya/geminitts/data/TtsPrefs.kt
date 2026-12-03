@@ -72,9 +72,32 @@ class TtsPrefs(context: Context) {
 
     // --- Audio controls & caller locks ---
 
+    var unlockHigherRate: Boolean
+        get() = prefs.getBoolean(KEY_UNLOCK_HIGHER_RATE, false)
+        set(value) = prefs.edit {
+            putBoolean(KEY_UNLOCK_HIGHER_RATE, value)
+            if (!value) {
+                val cur = prefs.getFloat(KEY_BASE_SPEED, 1f)
+                if (cur > STANDARD_BASE_SPEED_MAX) putFloat(KEY_BASE_SPEED, STANDARD_BASE_SPEED_MAX)
+            }
+        }
+
+    var boostCallerRateScale: Boolean
+        get() = prefs.getBoolean(KEY_BOOST_CALLER_SCALE, false)
+        set(value) = prefs.edit { putBoolean(KEY_BOOST_CALLER_SCALE, value) }
+
+    val maxBaseSpeed: Float
+        get() = if (unlockHigherRate) TURBO_BASE_SPEED_MAX else STANDARD_BASE_SPEED_MAX
+
+    val maxEffectiveSpeed: Float
+        get() = if (unlockHigherRate) TURBO_EFFECTIVE_SPEED_MAX else STANDARD_EFFECTIVE_SPEED_MAX
+
+    fun scaleCallerRate(callerRate: Float): Float =
+        if (boostCallerRateScale) callerRate * CALLER_SCALE_BOOST else callerRate
+
     var baseSpeed: Float
-        get() = prefs.getFloat(KEY_BASE_SPEED, 1f).coerceIn(0.5f, 3.5f)
-        set(value) = prefs.edit { putFloat(KEY_BASE_SPEED, value.coerceIn(0.5f, 3.5f)) }
+        get() = prefs.getFloat(KEY_BASE_SPEED, 1f).coerceIn(0.5f, maxBaseSpeed)
+        set(value) = prefs.edit { putFloat(KEY_BASE_SPEED, value.coerceIn(0.5f, maxBaseSpeed)) }
 
     var basePitch: Float
         get() = prefs.getFloat(KEY_BASE_PITCH, 1f).coerceIn(0.5f, 2f)
@@ -144,6 +167,34 @@ class TtsPrefs(context: Context) {
     }
 
     fun isLocaleEnabled(locale: Locale): Boolean = languageOverrideFor(locale)?.enabled ?: true
+
+    // --- Script-based multilingual switching ---
+
+    var scriptAutoSwitch: Boolean
+        get() = prefs.getBoolean(KEY_SCRIPT_AUTO_SWITCH, true)
+        set(value) = prefs.edit { putBoolean(KEY_SCRIPT_AUTO_SWITCH, value) }
+
+    var scriptLanguages: Map<String, String>
+        get() = scriptLanguagesCache.get(prefs.getString(KEY_SCRIPT_LANGUAGES, null).orEmpty()) { raw ->
+            if (raw.isEmpty()) emptyMap() else parseScriptLanguages(JsonCodec.parseObject(raw))
+        }
+        set(value) = prefs.edit {
+            val cleaned = LinkedHashMap<String, String>()
+            for ((script, tag) in value) {
+                val s = script.trim().uppercase(Locale.ROOT)
+                val t = tag.trim()
+                if (s.isNotEmpty() && t.isNotEmpty()) cleaned[s] = t
+            }
+            putString(KEY_SCRIPT_LANGUAGES, if (cleaned.isEmpty()) null else JsonCodec.stringify(cleaned))
+        }
+
+    fun setScriptLanguage(script: String, localeTag: String?) {
+        val map = LinkedHashMap(scriptLanguages)
+        val key = script.trim().uppercase(Locale.ROOT)
+        if (key.isEmpty()) return
+        if (localeTag.isNullOrBlank()) map.remove(key) else map[key] = localeTag.trim()
+        scriptLanguages = map
+    }
 
     // --- Per-app profiles ---
 
@@ -367,6 +418,17 @@ class TtsPrefs(context: Context) {
         if (parts.size >= 2) VoiceEntry(parts[0], Locale.forLanguageTag(parts[1]), parts.getOrElse(2) { "" }) else null
     }
 
+    private fun parseScriptLanguages(obj: Map<String, Any?>?): Map<String, String> {
+        if (obj == null) return emptyMap()
+        val out = LinkedHashMap<String, String>()
+        for ((k, v) in obj) {
+            val script = k.trim().uppercase(Locale.ROOT)
+            val tag = v?.toString()?.trim().orEmpty()
+            if (script.isNotEmpty() && tag.isNotEmpty()) out[script] = tag
+        }
+        return out
+    }
+
     private fun parseLegacyRules(raw: String): List<DictionaryRule> = raw.lines().mapNotNull { line ->
         val parts = line.split(SEP)
         if (parts.size >= 2 && parts[0].isNotEmpty()) {
@@ -404,8 +466,17 @@ class TtsPrefs(context: Context) {
         private const val KEY_PRESETS = "voice_presets_json"
         private const val KEY_SLEEP_STOP_AT = "sleep_stop_at_ms"
         private const val KEY_RECENT_SPEECH = "recent_speech_enabled"
+        private const val KEY_UNLOCK_HIGHER_RATE = "unlock_higher_rate"
+        private const val KEY_BOOST_CALLER_SCALE = "boost_caller_rate_scale"
+        private const val KEY_SCRIPT_AUTO_SWITCH = "script_auto_switch"
+        private const val KEY_SCRIPT_LANGUAGES = "script_languages_json"
         private const val SEP = "=>"
         private const val MAX_SEEN_APPS = 40
+        const val STANDARD_BASE_SPEED_MAX = 3.5f
+        const val TURBO_BASE_SPEED_MAX = 6.0f
+        const val STANDARD_EFFECTIVE_SPEED_MAX = 4.0f
+        const val TURBO_EFFECTIVE_SPEED_MAX = 8.0f
+        private const val CALLER_SCALE_BOOST = 1.5f
         const val SLEEP_MAX_MINUTES = 60
         /** Long enough to stop a reader that keeps going; after that the timer is over and apps speak again. */
         const val SLEEP_HOLD_MS = 10 * 60_000L
@@ -424,6 +495,7 @@ class TtsPrefs(context: Context) {
         private val rulesCache = CachedPref<List<DictionaryRule>>()
         private val textOptionsCache = CachedPref<TextOptions>()
         private val langOverridesCache = CachedPref<Map<String, LanguageOverride>>()
+        private val scriptLanguagesCache = CachedPref<Map<String, String>>()
         private val appProfilesCache = CachedPref<Map<String, AppProfile>>()
         private val presetsCache = CachedPref<List<VoicePreset>>()
         @Volatile private var parsedSeenApps: Set<String>? = null
