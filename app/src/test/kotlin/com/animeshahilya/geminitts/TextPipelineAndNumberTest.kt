@@ -164,4 +164,9 @@ class TextPipelineAndNumberTest {
             TextPipeline.process("₹50000", full, emptyDict, "hi-IN").toString()
         )
     }
+
+    @Test fun zwjOnlyJoinsEmoji() {
+        assertTrue(TextPipeline.isSingleCharacter("❤️"))
+        assertFalse(TextPipeline.isSingleCharacter("❤‍X"))
+    }
 }

@@ -1,5 +1,6 @@
 package com.animeshahilya.geminitts.ui.main.home
 
+import com.animeshahilya.geminitts.ui.main.ClearableSearchField
 import com.animeshahilya.geminitts.ui.main.SectionTitle
 import com.animeshahilya.geminitts.ui.main.MainScreenViewModel
 import com.animeshahilya.geminitts.ui.main.UiState
@@ -23,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +46,7 @@ import java.util.Locale
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-private const val NEW_RULE_KEY = "\u0000new"
+private const val NEW_RULE_INDEX = -1
 
 @Composable
 fun DictionaryTab(
@@ -56,13 +58,13 @@ fun DictionaryTab(
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     var filterMode by rememberSaveable { mutableIntStateOf(0) }
-    // Store a saveable key, not the data class, so an open editor survives rotation.
-    var editingPattern by rememberSaveable { mutableStateOf<String?>(null) }
-    val editingRule = remember(editingPattern, state.rules) {
-        when (editingPattern) {
+    // Store identity, not pattern text: duplicate patterns in different scopes are distinct rules.
+    var editingIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    val editingRule = remember(editingIndex, state.rules) {
+        when (val index = editingIndex) {
             null -> null
-            NEW_RULE_KEY -> null to DictionaryRule("", "")
-            else -> state.rules.firstOrNull { it.pattern == editingPattern }?.let { it to it }
+            NEW_RULE_INDEX -> null to DictionaryRule("", "")
+            else -> state.rules.getOrNull(index)?.let { it to it }
         }
     }
     var showTester by rememberSaveable { mutableStateOf(false) }
@@ -101,7 +103,7 @@ fun DictionaryTab(
         item(key = "actions") {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { editingPattern = NEW_RULE_KEY },
+                    onClick = { editingIndex = NEW_RULE_INDEX },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) { Text(stringResource(R.string.home_add_rule)) }
                 OutlinedButton(onClick = onImportDic, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text(stringResource(R.string.home_import_dic)) }
@@ -113,11 +115,10 @@ fun DictionaryTab(
 
         if (state.rules.isNotEmpty()) {
             item(key = "search") {
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    label = { Text(stringResource(R.string.home_search_rules)) },
-                    singleLine = true,
+                ClearableSearchField(
+                    query = search,
+                    onQueryChange = { search = it },
+                    label = stringResource(R.string.home_search_rules),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -185,7 +186,7 @@ fun DictionaryTab(
                 Column {
                     RuleRow(
                         rule = rule,
-                        onEdit = { editingPattern = rule.pattern },
+                        onEdit = { editingIndex = state.rules.indexOfFirst { it === rule }.takeIf { it >= 0 } },
                         onDelete = { viewModel.removeRule(rule) }
                     )
                     HorizontalDivider()
@@ -195,13 +196,15 @@ fun DictionaryTab(
     }
 
     editingRule?.let { (existing, draft) ->
-        RuleEditorDialog(
-            isEdit = existing != null,
-            initial = draft,
-            languages = state.languages,
-            onSave = { updated -> viewModel.saveRule(existing, updated) },
-            onDismiss = { editingPattern = null }
-        )
+        key(editingIndex) {
+            RuleEditorDialog(
+                isEdit = existing != null,
+                initial = draft,
+                languages = state.languages,
+                onSave = { updated -> viewModel.saveRule(existing, updated) },
+                onDismiss = { editingIndex = null }
+            )
+        }
     }
 }
 @Composable
@@ -219,24 +222,41 @@ internal fun RuleRow(rule: DictionaryRule, onEdit: () -> Unit, onDelete: () -> U
     val editDescription = stringResource(R.string.home_edit_rule, rule.pattern)
     val deleteDescription = stringResource(R.string.home_delete_rule, rule.pattern)
     Row(
-        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(vertical = 4.dp),
+        Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             ruleText,
-            modifier = Modifier.weight(1f).clearAndSetSemantics {
-                contentDescription = ruleDescription
-            }
+            modifier = Modifier
+                .weight(1f)
+                .clearAndSetSemantics {
+                    contentDescription = ruleDescription
+                }
         )
         TextButton(
             onClick = onEdit,
-            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            modifier = Modifier
+                .defaultMinSize(minHeight = 48.dp)
                 .semantics { contentDescription = editDescription }
-        ) { Text(stringResource(R.string.home_edit)) }
+        ) {
+            Text(
+                stringResource(R.string.home_edit),
+                modifier = Modifier.clearAndSetSemantics {}
+            )
+        }
         TextButton(
             onClick = onDelete,
-            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            modifier = Modifier
+                .defaultMinSize(minHeight = 48.dp)
                 .semantics { contentDescription = deleteDescription }
-        ) { Text(stringResource(R.string.home_delete)) }
+        ) {
+            Text(
+                stringResource(R.string.home_delete),
+                modifier = Modifier.clearAndSetSemantics {}
+            )
+        }
     }
 }

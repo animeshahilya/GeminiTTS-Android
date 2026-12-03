@@ -4,6 +4,7 @@ import android.media.AudioFormat
 import android.speech.tts.SynthesisCallback
 import com.animeshahilya.geminitts.audio.StreamingResampler
 import com.animeshahilya.geminitts.audio.UtteranceOutput
+import com.animeshahilya.geminitts.data.BackupRestore
 import com.animeshahilya.geminitts.data.Dictionary
 import com.animeshahilya.geminitts.data.GenAiVoices
 import com.animeshahilya.geminitts.data.PunctuationMode
@@ -310,12 +311,57 @@ class StarlingFeaturesTest {
             mapOf(
                 "name" to "Turbo",
                 "baseSpeed" to 5.5f,
+                "unlockHigherRate" to true,
+                "boostCallerRateScale" to true,
                 "basePitch" to 1f,
                 "volumePercent" to 100
             )
         )!!
         assertEquals(5.5f, preset.baseSpeed, 0.001f)
+        assertTrue(preset.unlockHigherRate)
+        assertTrue(preset.boostCallerRateScale)
+        val roundTripped = VoicePreset.fromMap(preset.toMap())!!
+        assertEquals(preset, roundTripped)
+
+        // Legacy backup without unlockHigherRate still unlocks when baseSpeed > 3.5x.
+        val legacyTurbo = VoicePreset.fromMap(mapOf("name" to "LegacyTurbo", "baseSpeed" to 4.2f))!!
+        assertTrue(legacyTurbo.unlockHigherRate)
+
         val capped = VoicePreset.fromMap(mapOf("name" to "Max", "baseSpeed" to 99f))!!
         assertEquals(TtsPrefs.TURBO_BASE_SPEED_MAX, capped.baseSpeed, 0.001f)
+        assertEquals(64, BackupRestore.MAX_SCRIPT_LANGUAGES)
+    }
+
+    @Test fun selfClosingAudioDoesNotSwallowTextBeforeLaterAudioTagAndEmitSilenceWorks() {
+        val emptyDict = Dictionary(emptyList())
+        val ssml = "<speak><audio src=\"a.mp3\"/>Hi <audio src=\"b.mp3\">alt</audio>bye</speak>"
+        val clean = TextPipeline.process(ssml, TextOptions(interpretSsml = true), emptyDict).toString()
+        assertFalse(clean.contains("<audio"))
+        assertTrue("Expected 'Hi' to survive self-closing audio tag: $clean", clean.contains("Hi"))
+        assertTrue("Expected 'bye' to survive: $clean", clean.contains("bye"))
+
+        var bytes = 0
+        var doneCount = 0
+        val out = UtteranceOutput(object : SynthesisCallback {
+            override fun getMaxBufferSize() = 4096
+            override fun start(sampleRateInHz: Int, audioFormat: Int, channelCount: Int) = 0
+            override fun audioAvailable(buffer: ByteArray, offset: Int, length: Int): Int {
+                bytes += length; return 0
+            }
+            override fun done(): Int { doneCount++; return 0 }
+            override fun error() {}
+            override fun error(errorCode: Int) {}
+            override fun hasStarted() = true
+            override fun hasFinished() = doneCount > 0
+            override fun rangeStart(markerInFrames: Int, start: Int, end: Int) {}
+        }) { false }
+        val seg = out.openSegment(0, 2, 2)
+        seg.start(24_000, AudioFormat.ENCODING_PCM_16BIT, 1)
+        seg.audioAvailable(ByteArray(4800), 0, 4800)
+        seg.done()
+        out.emitSilence(100) // +2400 frames = +4800 bytes
+        out.finish()
+        assertEquals(1, doneCount)
+        assertEquals(9600, bytes)
     }
 }

@@ -112,7 +112,7 @@ class LeadingSilenceTrimmer(
         ): ByteArray {
             val frameBytes = channels * 2
             val validLen = (pcm.size / frameBytes) * frameBytes
-            if (validLen <= frameBytes) return pcm
+            if (validLen <= frameBytes) return if (validLen == pcm.size) pcm else pcm.copyOf(validLen)
 
             var start = 0
             if (trimLead) {

@@ -40,6 +40,13 @@ class UtteranceOutput(
         processedLen: Int = (rawEnd - rawStart).coerceAtLeast(0)
     ): SynthesisCallback = SegmentSink(rawStart, rawEnd, processedLen)
 
+    /** Emits [pauseMs] of silence at the locked utterance format (no-op until started). */
+    fun emitSilence(pauseMs: Int) {
+        if (!started || finished || pauseMs <= 0 || isCancelled()) return
+        val pauseFrames = (targetRate.toLong() * pauseMs / 1000L).toInt().coerceAtLeast(0)
+        if (pauseFrames > 0) emitTarget(ByteArray(pauseFrames * targetFrameBytes), 0, pauseFrames * targetFrameBytes)
+    }
+
     /** Ends the utterance once, flushing an empty valid stream if no audio arrived before finish. */
     fun finish(defaultSampleRate: Int = 24_000) {
         if (finished) return
@@ -53,7 +60,8 @@ class UtteranceOutput(
                 targetFrameBytes = 2
             }
         }
-        if (started) callback.done()
+        // A platform stop must suppress the terminal callback, like every other emission path.
+        if (started && !isCancelled()) callback.done()
     }
 
     private fun startTarget(rate: Int, encoding: Int, channels: Int): Int {
@@ -75,7 +83,8 @@ class UtteranceOutput(
         var sent = 0
         while (sent < length && !isCancelled()) {
             val chunk = minOf(maxBufferBytes, length - sent)
-            callback.audioAvailable(bytes, offset + sent, chunk)
+            val status = callback.audioAvailable(bytes, offset + sent, chunk)
+            check(status == 0) { "SynthesisCallback.audioAvailable rejected audio: $status" }
             sent += chunk
             framesEmitted += chunk / targetFrameBytes
         }

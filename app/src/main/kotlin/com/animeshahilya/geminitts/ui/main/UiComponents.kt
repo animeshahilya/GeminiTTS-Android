@@ -1,35 +1,56 @@
 package com.animeshahilya.geminitts.ui.main
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -42,17 +63,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.animeshahilya.geminitts.R
@@ -61,21 +96,33 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 fun openTtsSettings(context: Context) {
-    try {
-        context.startActivity(Intent("com.android.settings.TTS_SETTINGS"))
-    } catch (_: ActivityNotFoundException) {
-        context.startActivity(Intent(Settings.ACTION_SETTINGS))
+    val openedTtsSettings = runCatching {
+        context.startActivity(
+            Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }.isSuccess
+    if (!openedTtsSettings) {
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
     }
 }
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.titleMedium, modifier = modifier.semantics { heading() })
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+            .padding(top = 4.dp)
+            .semantics { heading() }
+    )
 }
 
 /**
- * AlertDialog configured to respect system bars and the on-screen keyboard so input fields,
- * validation messages, and Confirm/Cancel actions stay visible while typing.
+ * AlertDialog configured to announce its pane title to TalkBack and keep inputs, validation text,
+ * and actions above system bars and the software keyboard.
  */
 @Composable
 fun AppAlertDialog(
@@ -89,7 +136,10 @@ fun AppAlertDialog(
     AlertDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(decorFitsSystemWindows = false),
-        modifier = modifier.systemBarsPadding().imePadding(),
+        modifier = modifier
+            .systemBarsPadding()
+            .imePadding()
+            .semantics { paneTitle = title },
         title = { Text(title, modifier = Modifier.semantics { heading() }) },
         text = text,
         confirmButton = confirmButton,
@@ -97,19 +147,25 @@ fun AppAlertDialog(
     )
 }
 
-/** Clean Settings list item leading to a focused sub-screen. */
+/**
+ * Navigation row following Tarang's SettingsClickableRow conventions: child texts merge naturally
+ * so TalkBack speaks the row once with its native Button role and "open" action label.
+ */
 @Composable
 fun PreferenceRow(title: String, summary: String, onClick: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 64.dp)
-                .clickable(onClick = onClick)
-                .semantics(mergeDescendants = true) {
-                    role = Role.Button
-                    contentDescription = "$title, $summary"
+                .clickable(
+                    onClickLabel = stringResource(R.string.open)
+                ) {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onClick()
                 }
+                .semantics(mergeDescendants = true) { role = Role.Button }
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -118,49 +174,81 @@ fun PreferenceRow(title: String, summary: String, onClick: () -> Unit) {
                 Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.open), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(
+                imageVector = AppIcons.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         HorizontalDivider()
     }
 }
 
+/**
+ * Toggle row aligned with Tarang's SettingsSwitchRow: uses native [Role.Switch] state without
+ * duplicating labels in `contentDescription` so TalkBack speaks each switch cleanly once.
+ */
 @Composable
-fun SwitchRow(title: String, summary: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val onText = stringResource(R.string.tts_state_on)
-    val offText = stringResource(R.string.tts_state_off)
+fun SwitchRow(
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
     Row(
         Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-            .toggleable(value = checked, onValueChange = onChange, role = Role.Switch)
-            .semantics(mergeDescendants = true) { stateDescription = if (checked) onText else offText }
-            .padding(vertical = 6.dp),
+            .defaultMinSize(minHeight = 52.dp)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onChange(it)
+                }
+            )
+            .semantics(mergeDescendants = true) {}
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (summary.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics {})
+        Spacer(Modifier.width(16.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            modifier = Modifier.clearAndSetSemantics {}
+        )
     }
 }
 
 @Composable
 fun CheckboxRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val checkedText = stringResource(R.string.tts_state_checked)
-    val uncheckedText = stringResource(R.string.tts_state_not_checked)
+    val haptic = LocalHapticFeedback.current
     Row(
         Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
-            .toggleable(value = checked, onValueChange = onChange, role = Role.Checkbox)
-            .semantics(mergeDescendants = true) { stateDescription = if (checked) checkedText else uncheckedText },
+            .toggleable(
+                value = checked,
+                role = Role.Checkbox,
+                onValueChange = {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onChange(it)
+                }
+            )
+            .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics {})
         Spacer(Modifier.width(8.dp))
-        Text(label)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -173,6 +261,7 @@ fun <T> RadioOptionGroup(
     summary: (T) -> String,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     Column(modifier.selectableGroup()) {
         options.forEach { item ->
             val selected = isSelected(item)
@@ -182,17 +271,20 @@ fun <T> RadioOptionGroup(
                     .defaultMinSize(minHeight = 48.dp)
                     .selectable(
                         selected = selected,
-                        onClick = { onSelect(item) },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onSelect(item)
+                        },
                         role = Role.RadioButton
                     )
                     .semantics(mergeDescendants = true) {}
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RadioButton(selected = selected, onClick = null, modifier = Modifier.clearAndSetSemantics {})
                 Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(label(item))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(label(item), style = MaterialTheme.typography.bodyLarge)
                     Text(summary(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -200,6 +292,100 @@ fun <T> RadioOptionGroup(
     }
 }
 
+/** Compact segmented choice control following Tarang's SettingsChoiceRow pattern. */
+@Composable
+fun <T> SegmentedChoiceRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    caption: String? = null,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = option == selected,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onSelect(option)
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(label(option), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        if (!caption.isNullOrBlank()) {
+            Text(
+                caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+    }
+}
+
+/**
+ * Horizontal preset chip strip with a polite live summary caption below, matching Tarang's
+ * SoundZone preset selector.
+ */
+@Composable
+fun <T> PresetChipPicker(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    description: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                FilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onSelect(option)
+                    },
+                    label = { Text(label(option), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = if (isSelected) {
+                        {
+                            Icon(
+                                imageVector = AppIcons.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    } else null,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                )
+            }
+        }
+        val activeDesc = description(selected)
+        if (activeDesc.isNotBlank()) {
+            Text(
+                activeDesc,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+    }
+}
+
+/** Dropdown selector with Tarang-style radio semantics and trailing checkmark indicator. */
 @Composable
 fun <T> DropdownSelector(
     label: String,
@@ -209,22 +395,162 @@ fun <T> DropdownSelector(
     modifier: Modifier = Modifier,
     isSelected: (T) -> Boolean = { false }
 ) {
+    val haptic = LocalHapticFeedback.current
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-            Text(label)
+        OutlinedButton(
+            onClick = { open = true },
+            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+        ) {
+            Text(label, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(6.dp))
+            Icon(imageVector = AppIcons.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
                 val selected = isSelected(option)
                 DropdownMenuItem(
                     text = { Text(itemLabel(option)) },
-                    modifier = Modifier.semantics { this.selected = selected },
-                    onClick = { onSelect(option); open = false }
+                    trailingIcon = if (selected) {
+                        {
+                            Icon(
+                                imageVector = AppIcons.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    } else null,
+                    modifier = Modifier.semantics {
+                        role = Role.RadioButton
+                        this.selected = selected
+                    },
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onSelect(option)
+                        open = false
+                    }
                 )
             }
         }
     }
+}
+
+/**
+ * Collapsible Material card patterned after Tarang's ExpandableSection: animates chevron rotation
+ * and spring expansion while keeping TalkBack header/state semantics concise and non-redundant.
+ */
+@Composable
+fun ExpandableCard(
+    title: String,
+    summary: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val stateDesc = if (expanded) stringResource(R.string.tts_state_expanded) else stringResource(R.string.tts_state_collapsed)
+    val clickActionLabel = if (expanded) stringResource(R.string.action_collapse) else stringResource(R.string.action_expand)
+    val chevronRotation by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "cardChevron")
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 56.dp)
+                    .clickable(role = Role.Button, onClickLabel = clickActionLabel) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onExpandedChange(!expanded)
+                    }
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        stateDescription = stateDesc
+                    }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Icon(
+                    imageVector = AppIcons.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.rotate(chevronRotation)
+                )
+            }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                    expandFrom = Alignment.Top
+                ) + fadeIn(),
+                exit = shrinkVertically(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                    shrinkTowards = Alignment.Top
+                ) + fadeOut()
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    content = content
+                )
+            }
+        }
+    }
+}
+
+/** Rounded search input with trailing Clear action, leaving typed text accessible to TalkBack. */
+@Composable
+fun ClearableSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val clearLabel = stringResource(R.string.clear_search)
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        label = { Text(label) },
+        leadingIcon = { Icon(imageVector = AppIcons.Search, contentDescription = null) },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.semantics { contentDescription = clearLabel }
+                ) {
+                    Icon(imageVector = AppIcons.Close, contentDescription = null)
+                }
+            }
+        } else null,
+        singleLine = true,
+        shape = RoundedCornerShape(28.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }),
+        modifier = modifier.fillMaxWidth()
+    )
 }
 
 @Composable
@@ -268,19 +594,20 @@ fun FactorSlider(
         return (stepped * 1000f).roundToInt() / 1000f
     }
     var openExactDialog by rememberSaveable { mutableStateOf(false) }
+    val stepCount = ((range.endInclusive - range.start) / step).roundToInt()
     StepSliderRow(
         label = label,
         shown = shown,
         value = clamped,
         range = range,
-        steps = (((range.endInclusive - range.start) / step).roundToInt() - 1).coerceAtLeast(0),
+        steps = if (stepCount in 2..60) stepCount - 1 else 0,
         canDecrease = clamped > range.start + 0.001f,
         canIncrease = clamped < range.endInclusive - 0.001f,
         onDecrease = { onChange(snap(clamped - step)) },
         onIncrease = { onChange(snap(clamped + step)) },
         onSlide = { raw -> onChange(snap(raw)) },
         onEditExact = { openExactDialog = true },
-        onReset = if (abs(clamped - defaultValue) > 0.01f) { { onChange(defaultValue) } } else null
+        onReset = if (abs(clamped - defaultValue) > 0.004f) { { onChange(defaultValue) } } else null
     )
     if (openExactDialog) {
         val minPct = (range.start * 100f).roundToInt()
@@ -411,9 +738,22 @@ private fun StepSliderRow(
     val editDescription = stringResource(R.string.slider_edit_description, label)
     val decreaseDescription = stringResource(R.string.slider_decrease_description, label)
     val increaseDescription = stringResource(R.string.slider_increase_description, label)
+    val sliderActions = buildList {
+        if (canIncrease) add(CustomAccessibilityAction(increaseDescription) { onIncrease(); true })
+        if (canDecrease) add(CustomAccessibilityAction(decreaseDescription) { onDecrease(); true })
+        if (onEditExact != null) add(CustomAccessibilityAction(editDescription) { onEditExact(); true })
+        if (onReset != null) add(CustomAccessibilityAction(resetDescription) { onReset(); true })
+    }
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("$label: $shown", modifier = Modifier.weight(1f).clearAndSetSemantics {})
+            Row(
+                Modifier.weight(1f).clearAndSetSemantics {},
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                Text(shown, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
             if (onEditExact != null) {
                 TextButton(
                     onClick = onEditExact,
@@ -444,6 +784,7 @@ private fun StepSliderRow(
                 modifier = Modifier.weight(1f).semantics {
                     contentDescription = label
                     stateDescription = shown
+                    customActions = sliderActions
                 }
             )
             OutlinedButton(
@@ -497,7 +838,7 @@ private fun <T> ExactNumberDialog(
                 supportingText = if ((submittedInvalid || text.isNotBlank()) && parsed == null) {
                     { Text(errorText) }
                 } else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
                 modifier = Modifier.fillMaxWidth()
             )

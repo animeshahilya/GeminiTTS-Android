@@ -85,4 +85,13 @@ class ReadingStyleTest {
         assertEquals(ReadingStyle.CUSTOM, ReadingStyle.sanitizeId(ReadingStyle.CUSTOM))
         assertEquals(clamped, ReadingStyle.resolve(ReadingStyle.CUSTOM, clamped))
     }
+
+    @Test fun longSsmlIsNeverChunkedMidTag() {
+        val inner = "hello world. ".repeat(300)
+        val ssml = "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\"><voice name=\"en-US-Standard-C\">$inner</voice></speak>"
+        val pieces = splitForPauses(ssml, ReadingStyle.PRESETS.first { it.id == "audiobook" })
+        assertEquals(1, pieces.size)
+        assertEquals(ssml, pieces[0].first)
+        assertTrue(ssml.length > ReadingStyle.SSML_MAX_UNSPLIT_CHARS)
+    }
 }

@@ -19,7 +19,7 @@ class Sonic(
 
     private val minPeriod: Int = inputSampleRateHz / SONIC_MAX_PITCH
     private val maxPeriod: Int = inputSampleRateHz / SONIC_MIN_PITCH
-    private val maxRequired: Int = 2 * maxPeriod
+    private val maxRequired: Int = maxOf(1, 2 * maxPeriod)
 
     private var inputBuffer: ShortArray = ShortArray(maxRequired * numChannels)
     private var outputBuffer: ShortArray = ShortArray(maxRequired * numChannels)

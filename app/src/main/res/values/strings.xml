@@ -55,11 +55,10 @@
     <string name="slider_decrease_description">Decrease %1$s</string>
     <string name="slider_increase_description">Increase %1$s</string>
 
-    <!-- Accessibility states -->
-    <string name="tts_state_on">On</string>
-    <string name="tts_state_off">Off</string>
-    <string name="tts_state_checked">Checked</string>
-    <string name="tts_state_not_checked">Not checked</string>
+    <!-- Accessibility & shared actions -->
+    <string name="action_expand">expand</string>
+    <string name="action_collapse">collapse</string>
+    <string name="clear_search">Clear search</string>
     <string name="tts_state_expanded">Expanded</string>
     <string name="tts_state_collapsed">Collapsed</string>
 </resources>

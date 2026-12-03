@@ -42,9 +42,14 @@ class PcmProcessor(
         private set
     private var finished = false
 
-    /** Starts the callback once; later calls are ignored. */
+    /** Starts the callback once; later calls must confirm the locked native format. */
     fun start(sampleRate: Int, channels: Int) {
-        if (started) return
+        if (started) {
+            check(sampleRate == sampleRateHz && channels == channelCount) {
+                "Audio format changed from $sampleRateHz Hz x$channelCount to $sampleRate Hz x$channels"
+            }
+            return
+        }
         // A failed start leaves the callback without a playback item; emitting after it would
         // produce an illegal state transition. Let the service report one terminal error instead.
         val status = callback.start(sampleRate, AudioFormat.ENCODING_PCM_16BIT, channels)
@@ -194,7 +199,8 @@ class PcmProcessor(
     }
 
     private fun sendAudio(bytes: ByteArray, offset: Int, length: Int) {
-        callback.audioAvailable(bytes, offset, length)
+        val status = callback.audioAvailable(bytes, offset, length)
+        check(status == 0) { "SynthesisCallback.audioAvailable rejected audio: $status" }
         outputFramesEmitted += length / frameBytes
     }
 

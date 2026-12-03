@@ -104,7 +104,7 @@ fun splitForPausesWithRanges(
 ): List<TextPiece> {
     if (text.isEmpty()) return listOf(TextPiece(text, 0, 0, 0))
     // Active XML SSML documents must not be split mid-tag or before their closing </speak>.
-    if (TextPipeline.looksLikeSsml(text) && text.length <= ReadingStyle.SSML_MAX_UNSPLIT_CHARS) {
+    if (TextPipeline.looksLikeSsml(text)) {
         return listOf(TextPiece(text, 0, 0, text.length))
     }
     if (!splitLineBreaks && !splitSentences) {

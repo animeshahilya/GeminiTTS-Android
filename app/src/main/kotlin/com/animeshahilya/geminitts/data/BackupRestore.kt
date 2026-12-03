@@ -15,6 +15,7 @@ object BackupRestore {
     const val MAX_PRESETS = 50
     const val MAX_OVERRIDES = 100
     const val MAX_PROFILES = 100
+    const val MAX_SCRIPT_LANGUAGES = 64
 
     private fun checkCount(size: Int, max: Int, label: String) {
         require(size <= max) { "Too many $label in this file (max $max)." }
@@ -99,10 +100,11 @@ object BackupRestore {
 
         @Suppress("UNCHECKED_CAST")
         (root["scriptLanguages"] as? Map<String, Any?>)?.let { langs ->
+            checkCount(langs.size, MAX_SCRIPT_LANGUAGES, "script languages")
             val cleaned = LinkedHashMap<String, String>()
             for ((script, tag) in langs) {
-                val s = script.trim().uppercase()
-                val t = tag?.toString()?.trim().orEmpty()
+                val s = script.trim().uppercase().take(32)
+                val t = tag?.toString()?.trim().orEmpty().take(32)
                 if (s.isNotEmpty() && t.isNotEmpty()) cleaned[s] = t
             }
             pending += { prefs.scriptLanguages = cleaned }

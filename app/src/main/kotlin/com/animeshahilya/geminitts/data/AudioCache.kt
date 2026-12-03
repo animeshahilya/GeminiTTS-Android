@@ -15,7 +15,10 @@ import java.util.concurrent.Executors
  */
 class AudioCache private constructor(context: Context) {
 
-    class Clip(val sampleRate: Int, val channels: Int, val pcm: ByteArray)
+    class Clip(val sampleRate: Int, val channels: Int, val pcm: ByteArray) {
+        fun isValid(): Boolean = sampleRate in 8_000..192_000 && channels in 1..2 &&
+            pcm.isNotEmpty() && pcm.size <= MAX_ENTRY_BYTES && pcm.size % (channels * 2) == 0
+    }
 
     private val dir = File(context.createDeviceProtectedStorageContext().cacheDir, "pcm").apply { mkdirs() }
     private val io = Executors.newSingleThreadExecutor()
@@ -46,8 +49,11 @@ class AudioCache private constructor(context: Context) {
     }
 
     fun get(key: String): Clip? {
-        memory.get(key)?.let { return it }
         if (clearing) return null
+        memory.get(key)?.let {
+            if (it.isValid()) return it
+            memory.remove(key)
+        }
         val generation = clearGeneration
         val file = File(dir, key)
         if (!file.isFile || file.length() > 8L + MAX_ENTRY_BYTES) {
@@ -87,7 +93,7 @@ class AudioCache private constructor(context: Context) {
     }
 
     fun put(key: String, clip: Clip) {
-        if (clearing || clip.pcm.isEmpty() || clip.pcm.size > MAX_ENTRY_BYTES) return
+        if (clearing || !clip.isValid()) return
         val generation = clearGeneration
         memory.put(key, clip)
         // clear() may have evicted memory between our check and this put.

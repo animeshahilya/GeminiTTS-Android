@@ -19,11 +19,8 @@
     <string name="home_style_pitch">Style pitch</string>
     <string name="home_pause_after_sentences">Pause after sentences</string>
     <string name="home_pause_after_paragraphs">Pause after paragraphs</string>
-    <string name="home_try_setup_description">Try current setup, test speech in %1$s</string>
     <string name="home_try_current_setup">Try current setup</string>
     <string name="home_test_setup_summary">Test voice, speed, clarity and rules in %1$s</string>
-    <string name="home_hide">Hide</string>
-    <string name="home_show">Show</string>
     <string name="home_text_to_speak">Text to speak</string>
     <string name="home_language_label">Language: %1$s</string>
     <string name="home_speak">Speak</string>
@@ -41,6 +38,7 @@
     <string name="home_script_auto_switch_summary">Automatically switch voices when text mixes writing systems, such as English words inside Hindi.</string>
     <string name="home_script_defaults_title">Shared script defaults</string>
     <string name="home_script_defaults_summary">Choose preferred voices for Latin, Cyrillic, Arabic, Devanagari, Chinese &amp; Bengali</string>
+    <string name="home_script_defaults_configured">Active defaults: %1$d</string>
     <string name="home_script_auto">Automatic (device or installed)</string>
     <string name="home_script_label">%1$s: %2$s</string>
     <string name="home_script_latin">Latin</string>

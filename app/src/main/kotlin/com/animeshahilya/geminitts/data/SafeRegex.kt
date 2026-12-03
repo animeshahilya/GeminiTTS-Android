@@ -124,7 +124,9 @@ object SafeRegex {
         while (i < p.length && p[i] in '0'..'9') i++
         val lower = p.substring(lowerStart, i).toIntOrNull() ?: return -1
         if (i == start + 1 || i >= p.length || p[i] != ',') return -1
+        if (lower > MAX_REPEAT) return -1
         i++
+        if (i < p.length && p[i] == '}') return i // {n,} open-ended repeat is still one variable repeat
         val upperStart = i
         while (i < p.length && p[i] in '0'..'9') i++
         val upper = p.substring(upperStart, i).toIntOrNull() ?: return -1

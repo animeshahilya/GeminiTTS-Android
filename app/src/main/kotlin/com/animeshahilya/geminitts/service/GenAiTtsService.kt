@@ -323,6 +323,7 @@ class GenAiTtsService : TextToSpeechService() {
                     recordOnce(if (multiRun) rawText else text)
                     out.finish(cachedClip.sampleRate)
                     Log.d(TAG, "cache hit, ${voice?.name}, ${SystemClock.elapsedRealtime() - startedAt} ms")
+                    emitRunTransitionPause(output, runIdx, runs.lastIndex, runRaw, style, effectiveSpeed)
                     continue
                 }
 
@@ -348,9 +349,10 @@ class GenAiTtsService : TextToSpeechService() {
                     }
                 }
                 if (finalResult != PlatformSynth.Result.DONE) break
+                emitRunTransitionPause(output, runIdx, runs.lastIndex, runRaw, style, effectiveSpeed)
             }
             when (finalResult) {
-                PlatformSynth.Result.DONE -> output.finish()
+                PlatformSynth.Result.DONE -> if (!cancelled()) output.finish()
                 PlatformSynth.Result.FAILED -> fail(callback, cancelled)
                 PlatformSynth.Result.CANCELLED -> Unit
             }
@@ -430,6 +432,25 @@ class GenAiTtsService : TextToSpeechService() {
         return List(list.size()) { idx -> list[idx] }
     }
 
+    private fun emitRunTransitionPause(
+        output: UtteranceOutput,
+        runIdx: Int,
+        lastIdx: Int,
+        runRaw: CharSequence,
+        style: ReadingStyle,
+        effectiveSpeed: Float
+    ) {
+        if (runIdx >= lastIdx || !style.addsPauses) return
+        val basePause = when {
+            runRaw.endsWith('\n') || runRaw.trimEnd(' ', '\t').endsWith('\n') -> style.paragraphPauseMs
+            runRaw.trimEnd(' ', '\t', '"', '\'', ')', ']', '”', '’').lastOrNull()?.let { it in ".!?…।。！？؟" } == true ->
+                style.sentencePauseMs
+            else -> 0
+        }
+        val scaledPause = (basePause / effectiveSpeed.coerceAtLeast(0.25f)).toInt()
+        if (scaledPause > 0) output.emitSilence(scaledPause)
+    }
+
     /** Downloads [entry] in the background, once per voice while the service runs, if the user allows it. */
     private fun downloadLater(entry: VoiceEntry) {
         if (!prefs.autoDownload || !downloads.add(entry.name)) return
@@ -453,6 +474,9 @@ class GenAiTtsService : TextToSpeechService() {
         var sampleRate = 24_000
         var channels = 1
         var keep: ByteArrayOutputStream? = key?.let { ByteArrayOutputStream(64 * 1024) }
+        var cacheRate = 0
+        var cacheChannels = 0
+        var sawRangeEvents = false
         var recorded = false
         val pendingRanges = ArrayList<Triple<Int, Int, Int>>(2)
         fun flushPendingRanges() {
@@ -462,7 +486,8 @@ class GenAiTtsService : TextToSpeechService() {
             }
             pendingRanges.clear()
         }
-        fun emit(bytes: ByteArray) {
+        // [cache] tracks native engine PCM only; inserted silence must not be baked into cached clips.
+        fun emit(bytes: ByteArray, cache: Boolean) {
             out.start(sampleRate, channels)
             flushPendingRanges()
             out.pcm(bytes)
@@ -471,7 +496,14 @@ class GenAiTtsService : TextToSpeechService() {
                 onFirstAudio()
                 recorded = true
             }
-            keep?.let { if (it.size() + bytes.size > AudioCache.MAX_ENTRY_BYTES) keep = null else it.write(bytes) }
+            if (!cache) return
+            val k = keep ?: return
+            // Cache whole 16-bit frames at a single native format; a format change disables caching.
+            val frameBytes = channels.coerceIn(1, 2) * 2
+            val alignedLen = (bytes.size / frameBytes) * frameBytes
+            if (alignedLen == 0) return
+            if (k.size() + alignedLen > AudioCache.MAX_ENTRY_BYTES) { keep = null; return }
+            k.write(bytes, 0, alignedLen)
         }
         val startedAt = SystemClock.elapsedRealtime()
         var firstAudioMs = -1L
@@ -492,8 +524,17 @@ class GenAiTtsService : TextToSpeechService() {
                         if (event.format != AudioFormat.ENCODING_PCM_16BIT) {
                             throw IllegalStateException("Engine sent audio format ${event.format}, only 16-bit PCM is supported")
                         }
+                        if (event.sampleRate <= 0 || event.channels !in 1..2) {
+                            throw IllegalStateException("Engine sent invalid audio format ${event.sampleRate} Hz x${event.channels}")
+                        }
                         sampleRate = event.sampleRate
                         channels = event.channels
+                        // Mixed native formats cannot be stored as one cached clip.
+                        if (cacheRate != sampleRate || cacheChannels != channels) {
+                            if (cacheRate != 0 && keep != null) keep = null
+                            cacheRate = sampleRate
+                            cacheChannels = channels
+                        }
                     }
                     is PlatformSynth.Event.Audio -> {
                         val now = SystemClock.elapsedRealtime()
@@ -504,9 +545,10 @@ class GenAiTtsService : TextToSpeechService() {
                         }
                         lastAudioAt = now
                         audioBytes += event.bytes.size
-                        emit(event.bytes)
+                        emit(event.bytes, cache = true)
                     }
                     is PlatformSynth.Event.Range -> {
+                        sawRangeEvents = true
                         val rStart = piece.localStart + event.start
                         val rEnd = piece.localStart + event.end
                         if (out.started) {
@@ -521,23 +563,23 @@ class GenAiTtsService : TextToSpeechService() {
             if (result != PlatformSynth.Result.DONE) break
             if (piece.pauseMs > 0 && out.started) {
                 val pauseFrames = (sampleRate.toLong() * piece.pauseMs / 1000L).toInt().coerceAtLeast(0)
-                if (pauseFrames > 0) emit(ByteArray(pauseFrames * channels * 2))
+                if (pauseFrames > 0) emit(ByteArray(pauseFrames * channels * 2), cache = false)
             }
         }
         Log.d(
             TAG, "${voice?.name ?: "default voice"}: $result, ${pieces.size} piece(s), first audio $firstAudioMs ms, " +
-                "longest gap $maxGapMs ms, ${audioBytes * 1000 / (sampleRate * 2L * channels)} ms of audio " +
+                "longest gap $maxGapMs ms, ${if (sampleRate > 0 && channels > 0) audioBytes * 1000 / (sampleRate * 2L * channels) else 0} ms of audio " +
                 "in ${SystemClock.elapsedRealtime() - startedAt} ms"
         )
         if (result == PlatformSynth.Result.DONE) {
             out.finish(sampleRate)
             val audio = keep
-            if (key != null && audio != null && !cancelled()) {
+            if (key != null && !sawRangeEvents && audio != null && !cancelled()) {
                 val rawBytes = audio.toByteArray()
                 val stored = if (prefs.trimSilence) {
-                    LeadingSilenceTrimmer.trimClip(rawBytes, sampleRate, channels, trimLead = true, trimTail = true)
+                    LeadingSilenceTrimmer.trimClip(rawBytes, cacheRate.takeIf { it > 0 } ?: sampleRate, cacheChannels.takeIf { it > 0 } ?: channels, trimLead = true, trimTail = true)
                 } else rawBytes
-                if (stored.isNotEmpty()) cache.put(key, AudioCache.Clip(sampleRate, channels, stored))
+                if (stored.isNotEmpty()) cache.put(key, AudioCache.Clip(cacheRate.takeIf { it > 0 } ?: sampleRate, cacheChannels.takeIf { it > 0 } ?: channels, stored))
             }
         }
         return result

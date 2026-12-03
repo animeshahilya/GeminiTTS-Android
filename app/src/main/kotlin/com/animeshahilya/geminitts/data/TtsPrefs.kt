@@ -250,7 +250,9 @@ class TtsPrefs(context: Context) {
         lockVolume = lockVolume,
         clarity = clarityPreset,
         leveler = levelerEnabled,
-        textOptions = textOptions
+        textOptions = textOptions,
+        unlockHigherRate = unlockHigherRate,
+        boostCallerRateScale = boostCallerRateScale
     )
 
     fun savePreset(name: String): VoicePreset? {
@@ -269,6 +271,8 @@ class TtsPrefs(context: Context) {
         voiceId = preset.voiceId
         styleId = preset.styleId
         customStyle = preset.customStyle
+        unlockHigherRate = preset.unlockHigherRate || preset.baseSpeed > STANDARD_BASE_SPEED_MAX
+        boostCallerRateScale = preset.boostCallerRateScale
         baseSpeed = preset.baseSpeed
         basePitch = preset.basePitch
         volumePercent = preset.volumePercent
@@ -295,6 +299,8 @@ class TtsPrefs(context: Context) {
             customStyle.sentencePauseMs == other.customStyle.sentencePauseMs &&
             customStyle.paragraphPauseMs == other.customStyle.paragraphPauseMs &&
             approxEq(baseSpeed, other.baseSpeed) &&
+            other.unlockHigherRate == (unlockHigherRate || baseSpeed > STANDARD_BASE_SPEED_MAX) &&
+            boostCallerRateScale == other.boostCallerRateScale &&
             approxEq(basePitch, other.basePitch) &&
             volumePercent == other.volumePercent &&
             lockSpeed == other.lockSpeed &&

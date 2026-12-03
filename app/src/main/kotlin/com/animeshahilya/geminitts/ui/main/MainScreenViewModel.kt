@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 /** If the engine never calls back after a successful speak(), release the UI anyway. */
 private const val UTTERANCE_TIMEOUT_MS = 20_000L
@@ -120,7 +121,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var startedAt = 0L
-    private var statusSeq = 0L
+    private val statusSeq = AtomicLong(0L)
     private var firstAudioSeen = false
     private var utteranceSeq = 0L
     private var statusJob: Job? = null
@@ -462,13 +463,13 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     /** Publishes a fresh id even when the text is unchanged, so every occurrence is shown. */
     private fun setStatusMessage(text: String) {
-        val id = ++statusSeq
+        val id = statusSeq.incrementAndGet()
         _state.update { it.copy(statusMessage = text, statusMessageId = id) }
     }
 
     fun savePreset(name: String) {
         val saved = prefs.savePreset(name) ?: return
-        val id = ++statusSeq
+        val id = statusSeq.incrementAndGet()
         val message = "Saved preset '${saved.name}'."
         _state.update {
             it.copy(presets = prefs.presets, activePresetName = saved.name, statusMessage = message, statusMessageId = id)
@@ -485,7 +486,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     /** Null means "keep the current message"; resolving it inside update avoids a snackbar race. */
     private fun syncPrefsToState(message: String? = null) {
-        val messageId = if (message != null) ++statusSeq else null
+        val messageId = if (message != null) statusSeq.incrementAndGet() else null
         _state.update { current ->
             val resolvedVoice = prefs.voiceId?.takeIf { id ->
                 current.voices.isEmpty() || current.voices.any { it.id == id }
@@ -505,6 +506,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                 totalMs = current.totalMs,
                 cachedPhrases = current.cachedPhrases,
                 cachedBytes = current.cachedBytes,
+                ttsInitFailed = current.ttsInitFailed,
                 statusMessage = message ?: current.statusMessage,
                 statusMessageId = messageId ?: current.statusMessageId
             )
@@ -518,7 +520,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     fun armSleepTimer(minutes: Int) {
         val at = if (minutes <= 0) { prefs.clearSleepTimer(); 0L } else prefs.armSleepTimer(minutes)
-        val id = ++statusSeq
+        val id = statusSeq.incrementAndGet()
         val message = if (at == 0L) "Sleep timer turned off." else "Reading apps will pause in $minutes minutes."
         _state.update { it.copy(sleepStopAtMs = at, statusMessage = message, statusMessageId = id) }
     }
@@ -556,6 +558,11 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         // a late audio callback from the old utterance must not be timed as the new one.
         activeUtteranceId = null
         utteranceTimeout?.cancel()
+        if (_state.value.ttsInitFailed) {
+            pendingTtsAction = null
+            _state.update { it.copy(speaking = false, previewingVoiceId = null, totalMs = null) }
+            return
+        }
         val action = Runnable {
             // A stop or a newer request must cancel this deferred action.
             if (stopGeneration != queuedGeneration || requestId != latestRequestId) return@Runnable
@@ -645,11 +652,17 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     fun saveRule(existing: DictionaryRule?, updatedRule: DictionaryRule): String? {
         val p = updatedRule.pattern.trim()
         if (p.isEmpty()) return "Enter the word or pattern to replace."
+        if (p.length > SafeRegex.MAX_PATTERN) return "Pattern is too long (max ${SafeRegex.MAX_PATTERN} characters)."
+        if (updatedRule.replacement.length > DictionaryRule.MAX_REPLACEMENT) {
+            return "Replacement is too long (max ${DictionaryRule.MAX_REPLACEMENT} characters)."
+        }
         if (updatedRule.isRegex) {
             SafeRegex.validate(p)?.let { return it }
         }
         val clean = updatedRule.copy(pattern = p, language = updatedRule.language.trim())
-        val baseList = if (existing != null) _state.value.rules.filterNot { it == existing } else _state.value.rules
+        if (!clean.isValid()) return "Dictionary rule is invalid."
+        // Remove exactly the rule being edited; equal-looking entries in another scope must survive.
+        val baseList = _state.value.rules.filterNot { it === existing }
         val next = baseList.filterNot { it.conflictsWith(clean) } + clean
         prefs.rules = next
         _state.update { it.copy(rules = next) }
@@ -657,7 +670,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun removeRule(rule: DictionaryRule) {
-        val updated = _state.value.rules - rule
+        val updated = _state.value.rules.filterNot { it === rule }
         prefs.rules = updated
         _state.update { it.copy(rules = updated) }
     }
@@ -739,7 +752,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                 prefs.rules = merged
                 imported.size
             }.onSuccess { count ->
-                val id = ++statusSeq
+                val id = statusSeq.incrementAndGet()
                 _state.update {
                     it.copy(rules = prefs.rules, statusMessage = "Imported $count rules from .dic.", statusMessageId = id)
                 }

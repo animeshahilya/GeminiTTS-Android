@@ -237,7 +237,9 @@ data class VoicePreset(
     val lockVolume: Boolean,
     val clarity: ClarityPreset,
     val leveler: Boolean,
-    val textOptions: TextOptions
+    val textOptions: TextOptions,
+    val unlockHigherRate: Boolean = baseSpeed > TtsPrefs.STANDARD_BASE_SPEED_MAX,
+    val boostCallerRateScale: Boolean = false
 ) {
     fun toMap(): Map<String, Any?> = linkedMapOf(
         "name" to name,
@@ -248,6 +250,8 @@ data class VoicePreset(
         "customSentenceMs" to customStyle.sentencePauseMs,
         "customParagraphMs" to customStyle.paragraphPauseMs,
         "baseSpeed" to baseSpeed,
+        "unlockHigherRate" to unlockHigherRate,
+        "boostCallerRateScale" to boostCallerRateScale,
         "basePitch" to basePitch,
         "volumePercent" to volumePercent,
         "lockSpeed" to lockSpeed,
@@ -270,6 +274,7 @@ data class VoicePreset(
             val validStyle = ReadingStyle.sanitizeId(map.str("styleId", ReadingStyle.STANDARD))
             @Suppress("UNCHECKED_CAST")
             val textMap = map["textOptions"] as? Map<String, Any?>
+            val speed = map.float("baseSpeed", 1f).coerceIn(0.5f, TtsPrefs.TURBO_BASE_SPEED_MAX)
             return VoicePreset(
                 name = name,
                 voiceId = map["voiceId"]?.toString()?.takeIf { it.isNotBlank() },
@@ -280,7 +285,7 @@ data class VoicePreset(
                     map.int("customSentenceMs", base.sentencePauseMs),
                     map.int("customParagraphMs", base.paragraphPauseMs)
                 ),
-                baseSpeed = map.float("baseSpeed", 1f).coerceIn(0.5f, TtsPrefs.TURBO_BASE_SPEED_MAX),
+                baseSpeed = speed,
                 basePitch = map.float("basePitch", 1f).coerceIn(0.5f, 2f),
                 volumePercent = map.int("volumePercent", 100).coerceIn(25, 200),
                 lockSpeed = map.bool("lockSpeed", false),
@@ -288,7 +293,9 @@ data class VoicePreset(
                 lockVolume = map.bool("lockVolume", false),
                 clarity = ClarityPreset.fromId(map.str("clarity", ClarityPreset.OFF.id)),
                 leveler = map.bool("leveler", false),
-                textOptions = TextOptions.fromMap(textMap)
+                textOptions = TextOptions.fromMap(textMap),
+                unlockHigherRate = map.bool("unlockHigherRate", speed > TtsPrefs.STANDARD_BASE_SPEED_MAX),
+                boostCallerRateScale = map.bool("boostCallerRateScale", false)
             )
         }
     }

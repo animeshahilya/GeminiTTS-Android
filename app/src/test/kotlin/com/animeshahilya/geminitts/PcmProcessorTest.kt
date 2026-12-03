@@ -68,6 +68,11 @@ class PcmProcessorTest {
                 assertTrue("speed $speed chunk $chunk ratio $ratio", ratio in expected * 0.9f..expected * 1.1f)
             }
         }
+        // Extreme combined turbo speed + pitch bounds keep duration accurate without crashes.
+        for (pitch in listOf(0.5f, 2f)) {
+            val ratio = run(speed = 8f, chunk = 3000, pitch = pitch).bytes / 48_000f
+            assertTrue("speed 8x pitch $pitch ratio $ratio", ratio in (1f / 8f) * 0.85f..(1f / 8f) * 1.15f)
+        }
     }
 
     @Test fun rangeStartScalesByTrimAndSpeed() {

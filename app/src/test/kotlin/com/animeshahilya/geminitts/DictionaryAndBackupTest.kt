@@ -145,4 +145,12 @@ class DictionaryAndBackupTest {
         val dicWithCr = BackupRestore.formatNvdaDic(listOf(DictionaryRule("a\rb", "c\rd")))
         org.junit.Assert.assertFalse('\r' in dicWithCr)
     }
+
+    @Test fun safeRegexRejectsOpenEndedRepeatAfterGroup() {
+        assertNotNull(SafeRegex.validate("(a|a){1,}X"))
+        assertNotNull(SafeRegex.validate("(a|a){1,}"))
+        assertNotNull(SafeRegex.validate("a{1,}a{1,}"))
+        assertNull(SafeRegex.validate("a{1,}X"))
+        assertNull(SafeRegex.validate("a{1,3}X"))
+    }
 }

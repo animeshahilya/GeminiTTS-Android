@@ -67,7 +67,15 @@ object SpokenSymbols {
         "®" to "registered",
         "™" to "trademark",
         "§" to "section",
-        "¶" to "paragraph"
+        "¶" to "paragraph",
+        "×" to "times",
+        "÷" to "divided by",
+        "−" to "minus",
+        "±" to "plus or minus",
+        "≠" to "not equals",
+        "≤" to "less than or equals",
+        "≥" to "greater than or equals",
+        "≈" to "approximately"
     )
 
     private val SYMBOLS_BY_CHAR: Map<Char, String> =
@@ -93,24 +101,22 @@ object SpokenSymbols {
      * existing [android.text.style.TtsSpan] boundaries and avoiding duplicate whitespace.
      */
     fun speakAllPunctuation(editor: SpanEditor) {
-        val len = editor.current.length
-        if (len == 0) return
-        var i = len - 1
+        // Edits are applied right-to-left, but spacing decisions must use original neighbors.
+        val source = editor.current.toString()
+        var i = source.length - 1
         while (i >= 0) {
-            val cur = editor.current
-            if (i < cur.length) {
-                val c = cur[i]
-                val spoken = SYMBOLS_BY_CHAR[c]
-                if (spoken != null) {
-                    val needLeading = i > 0 && !cur[i - 1].isWhitespace()
-                    val needTrailing = i + 1 < cur.length && !cur[i + 1].isWhitespace()
-                    val repl = buildString(spoken.length + 2) {
-                        if (needLeading) append(' ')
-                        append(spoken)
-                        if (needTrailing) append(' ')
-                    }
-                    editor.replaceRange(i, i + 1, repl, protectTtsSpans = true)
+            val spoken = SYMBOLS_BY_CHAR[source[i]]
+            if (spoken != null) {
+                val cur = editor.current
+                val needLeading = i > 0 && !source[i - 1].isWhitespace()
+                val needTrailing = i + 1 < source.length && !source[i + 1].isWhitespace() &&
+                    !cur[i + 1].isWhitespace()
+                val repl = buildString(spoken.length + 2) {
+                    if (needLeading) append(' ')
+                    append(spoken)
+                    if (needTrailing) append(' ')
                 }
+                editor.replaceRange(i, i + 1, repl, protectTtsSpans = true)
             }
             i--
         }

@@ -77,7 +77,7 @@ object TextPipeline {
 
     private val EMAIL_RANGE = Regex("""(?<![\p{L}\p{N}_@./-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[a-z]{2,}\b""", RegexOption.IGNORE_CASE)
     private val SSML_ROOT_OPEN = Regex("""(?is)^(\s*(?:<\?xml[^>]*>\s*)?)<(speak(?=\s|>|/))""")
-    private val SSML_AUDIO_TAG = Regex("""(?is)<audio\b[^>]*>.*?</audio>|<audio\b[^>]*/?>""")
+    private val SSML_AUDIO_TAG = Regex("""(?is)<audio\b[^>]*/>|<audio\b[^>]*?(?<!/)>.*?</audio>""")
 
     /** Returns true when [text] is rooted in an XML `<speak>` SSML envelope. */
     fun looksLikeSsml(text: CharSequence): Boolean = SSML_ROOT_OPEN.containsMatchIn(text)
@@ -549,6 +549,10 @@ object TextPipeline {
             val cp = Character.codePointAt(s, i)
             if (cp in 0x1F1E6..0x1F1FF) break
             if (prevZwj) {
+                // A ZWJ may join emoji, but never a plain letter/punctuation; stop the cluster.
+                val afterZwjOk = cp == 0x200D || isEmojiCodePoint(cp) || cp in 0xFE00..0xFE0F ||
+                    cp in 0x1F3FB..0x1F3FF || cp in 0xE0020..0xE007F || cp == 0x20E3
+                if (!afterZwjOk) break
                 prevZwj = cp == 0x200D
                 i += Character.charCount(cp)
             } else if (cp == 0x200D || cp in 0xFE00..0xFE0F || cp in 0x1F3FB..0x1F3FF || cp in 0xE0020..0xE007F || cp == 0x20E3) {
