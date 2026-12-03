@@ -2,6 +2,8 @@
 <resources>
 
     <!-- SettingsHub -->
+    <string name="settings_hub_turbo">turbo</string>
+    <string name="settings_hub_boosted_rate">app scale boosted</string>
     <string name="settings_hub_speed_locked">speed locked</string>
     <string name="settings_hub_pitch_locked">pitch locked</string>
     <string name="settings_hub_volume_locked">vol locked</string>

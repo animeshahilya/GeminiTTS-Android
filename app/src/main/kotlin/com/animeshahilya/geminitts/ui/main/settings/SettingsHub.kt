@@ -21,6 +21,8 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun SettingsHub(state: UiState, viewModel: MainScreenViewModel, onNavigate: (SettingsPage) -> Unit) {
     val lockLabels = listOfNotNull(
+        if (state.unlockHigherRate) stringResource(R.string.settings_hub_turbo) else null,
+        if (state.boostCallerRateScale) stringResource(R.string.settings_hub_boosted_rate) else null,
         if (state.lockSpeed) stringResource(R.string.settings_hub_speed_locked) else null,
         if (state.lockPitch) stringResource(R.string.settings_hub_pitch_locked) else null,
         if (state.lockVolume) stringResource(R.string.settings_hub_volume_locked) else null

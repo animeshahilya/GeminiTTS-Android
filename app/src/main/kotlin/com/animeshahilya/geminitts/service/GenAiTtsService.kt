@@ -412,7 +412,6 @@ class GenAiTtsService : TextToSpeechService() {
             isSupported = { loc -> prefs.voiceFor(loc)?.let { synth.installedVoice(it.name) != null } == true }
         )
         if (installed != null) return installed
-        val candidates = ScriptDetection.candidateTagsForScript(script)
         return ScriptDetection.resolveLocaleForScript(
             script = script,
             activeLocale = activeLocale,
@@ -420,8 +419,8 @@ class GenAiTtsService : TextToSpeechService() {
             deviceLocales = devLocales,
             availableLocales = availLocales,
             isSupported = { loc ->
-                availLocales.any { it.language.equals(loc.language, ignoreCase = true) } ||
-                    candidates.any { it.equals(loc.toLanguageTag(), true) || it.startsWith("${loc.language}-", true) }
+                synth.isLanguageInstalled(loc) ||
+                    availLocales.any { it.language.equals(loc.language, ignoreCase = true) }
             }
         )
     }
@@ -455,8 +454,17 @@ class GenAiTtsService : TextToSpeechService() {
         var channels = 1
         var keep: ByteArrayOutputStream? = key?.let { ByteArrayOutputStream(64 * 1024) }
         var recorded = false
+        val pendingRanges = ArrayList<Triple<Int, Int, Int>>(2)
+        fun flushPendingRanges() {
+            if (pendingRanges.isEmpty()) return
+            for ((frame, s, e) in pendingRanges) {
+                out.rangeStart(rawFrame = frame, start = s, end = e)
+            }
+            pendingRanges.clear()
+        }
         fun emit(bytes: ByteArray) {
             out.start(sampleRate, channels)
+            flushPendingRanges()
             out.pcm(bytes)
             if (!recorded) {
                 // Only record speech whose audio actually reached the callback.
@@ -476,6 +484,7 @@ class GenAiTtsService : TextToSpeechService() {
                 result = PlatformSynth.Result.FAILED
                 break
             }
+            pendingRanges.clear()
             if (index > 0) out.resetLeadingTrim()
             result = synth.synthesize(piece.text, voice, language, cancelled) { event ->
                 when (event) {
@@ -498,11 +507,13 @@ class GenAiTtsService : TextToSpeechService() {
                         emit(event.bytes)
                     }
                     is PlatformSynth.Event.Range -> {
-                        out.rangeStart(
-                            rawFrame = event.frame,
-                            start = piece.localStart + event.start,
-                            end = piece.localStart + event.end
-                        )
+                        val rStart = piece.localStart + event.start
+                        val rEnd = piece.localStart + event.end
+                        if (out.started) {
+                            out.rangeStart(rawFrame = event.frame, start = rStart, end = rEnd)
+                        } else {
+                            pendingRanges += Triple(event.frame, rStart, rEnd)
+                        }
                     }
                     else -> Unit
                 }

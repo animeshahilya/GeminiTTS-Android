@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -75,7 +76,6 @@ fun LanguagesTab(state: UiState, viewModel: MainScreenViewModel) {
         var scriptsExpanded by rememberSaveable { mutableStateOf(false) }
         val stateDesc = if (scriptsExpanded) stringResource(R.string.tts_state_expanded) else stringResource(R.string.tts_state_collapsed)
         val toggleLabel = if (scriptsExpanded) stringResource(R.string.home_hide) else stringResource(R.string.home_show)
-        val cardDesc = stringResource(R.string.home_script_defaults_description)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
@@ -89,7 +89,6 @@ fun LanguagesTab(state: UiState, viewModel: MainScreenViewModel) {
                         .semantics(mergeDescendants = true) {
                             role = Role.Button
                             stateDescription = stateDesc
-                            contentDescription = cardDesc
                         }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -98,7 +97,12 @@ fun LanguagesTab(state: UiState, viewModel: MainScreenViewModel) {
                         Text(stringResource(R.string.home_script_defaults_title), style = MaterialTheme.typography.titleSmall)
                         Text(stringResource(R.string.home_script_defaults_summary), style = MaterialTheme.typography.bodySmall)
                     }
-                    Text(toggleLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        toggleLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clearAndSetSemantics {}
+                    )
                 }
                 if (scriptsExpanded) {
                     val autoLabel = stringResource(R.string.home_script_auto)
@@ -124,7 +128,8 @@ fun LanguagesTab(state: UiState, viewModel: MainScreenViewModel) {
                                 .filter { cand ->
                                     matchingAvailable.none { it.toLanguageTag().equals(cand.toLanguageTag(), true) }
                                 }
-                            val options = listOf<Locale?>(null) + (matchingAvailable + extras)
+                            val distinctLocales = (matchingAvailable + extras).distinctBy { it.label() }
+                            val options = listOf<Locale?>(null) + distinctLocales
                             val selectedTag = state.scriptLanguages[script]
                             val selectedLabel = if (selectedTag.isNullOrBlank()) {
                                 autoLabel

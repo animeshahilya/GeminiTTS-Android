@@ -31,6 +31,7 @@ data class ReadingStyle(
         const val CUSTOM = "custom"
         const val DEFAULT_MAX_CHUNK_CHARS = 1400
         const val SHORT_CHUNK_MAX_CHARS = 130
+        const val SSML_MAX_UNSPLIT_CHARS = 3800
 
         val PRESETS = listOf(
             ReadingStyle(STANDARD, "Standard", "Exactly as the app asks, nothing added."),
@@ -103,7 +104,7 @@ fun splitForPausesWithRanges(
 ): List<TextPiece> {
     if (text.isEmpty()) return listOf(TextPiece(text, 0, 0, 0))
     // Active XML SSML documents must not be split mid-tag or before their closing </speak>.
-    if (TextPipeline.looksLikeSsml(text) && text.length <= ReadingStyle.DEFAULT_MAX_CHUNK_CHARS) {
+    if (TextPipeline.looksLikeSsml(text) && text.length <= ReadingStyle.SSML_MAX_UNSPLIT_CHARS) {
         return listOf(TextPiece(text, 0, 0, text.length))
     }
     if (!splitLineBreaks && !splitSentences) {
@@ -250,6 +251,12 @@ private fun isAbbreviation(piece: CharSequence): Boolean {
     }
     val wordLen = wordEnd - wordStart
     if (wordLen <= 0) return false
+    var leading = 0
+    while (leading < wordStart && piece[leading].isWhitespace()) leading++
+    // Standalone leading numbered list marker ("1. Item") must stay attached to its item text.
+    if (wordStart == leading && wordLen in 1..4 && (wordStart until wordEnd).all { piece[it] in '0'..'9' }) {
+        return true
+    }
     // Only known short titles count as abbreviations; "Hi. Next." is two sentences.
     if (wordLen in 1..4 && piece[wordStart].isUpperCase() &&
         piece.subSequence(wordStart, wordEnd).toString() in TITLES) return true

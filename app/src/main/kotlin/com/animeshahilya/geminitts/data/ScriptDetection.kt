@@ -58,7 +58,7 @@ object ScriptDetection {
         "ORIYA" to listOf("or-IN"),
         "SINHALA" to listOf("si-LK"),
         SCRIPT_JAPANESE to listOf("ja-JP"),
-        SCRIPT_HAN to listOf("cmn-CN", "zh-CN", "cmn-TW", "zh-TW"),
+        SCRIPT_HAN to listOf("zh-CN", "zh-TW", "cmn-CN", "cmn-TW"),
         "HANGUL" to listOf("ko-KR"),
         SCRIPT_CYRILLIC to listOf("ru-RU", "uk-UA", "bg-BG"),
         SCRIPT_ARABIC to listOf("ar-XA", "ar-SA", "ar-EG", "ur-PK", "fa-IR"),
@@ -334,5 +334,14 @@ object ScriptDetection {
     private fun isFancyLatinCodePoint(cp: Int): Boolean =
         (cp in 0x1D400..0x1D6A3) || // Mathematical Bold/Italic/Script/Fraktur/Monospace/Sans-serif Latin
             (cp in 0xFF21..0xFF3A) || // Fullwidth Latin capital
-            (cp in 0xFF41..0xFF5A)    // Fullwidth Latin small
+            (cp in 0xFF41..0xFF5A) || // Fullwidth Latin small
+            isLetterlikeLatinCodePoint(cp)
+
+    private fun isLetterlikeLatinCodePoint(cp: Int): Boolean = when (cp) {
+        0x2102, 0x210D, 0x2115, 0x2119, 0x211A, 0x211D, 0x2124,
+        0x210E, 0x212C, 0x2130, 0x2131, 0x210B, 0x2110, 0x2112,
+        0x2133, 0x211B, 0x212F, 0x210A, 0x2134, 0x212D, 0x210C,
+        0x2111, 0x211C, 0x2128 -> true
+        else -> false
+    }
 }

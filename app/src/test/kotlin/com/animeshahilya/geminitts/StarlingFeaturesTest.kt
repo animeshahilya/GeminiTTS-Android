@@ -252,11 +252,22 @@ class StarlingFeaturesTest {
         assertTrue(capped.size >= 3)
         assertTrue(capped.all { it.text.length <= ReadingStyle.SHORT_CHUNK_MAX_CHARS })
 
-        // Active SSML under cap is not split mid-tag.
-        val ssml = "<speak>One.\nTwo.</speak>"
+        // Active SSML up to 3800 chars is not split mid-tag.
+        val ssml = "<speak>One.\n" + "Sentence. ".repeat(200) + "Two.</speak>"
+        assertTrue(ssml.length in 1500..ReadingStyle.SSML_MAX_UNSPLIT_CHARS)
         val keptSsml = splitForPausesWithRanges(ssml, paused, splitLineBreaks = true, splitSentences = true)
         assertEquals(1, keptSsml.size)
         assertEquals(ssml, keptSsml[0].text.toString())
+
+        // Leading numbered list markers stay attached to their item text.
+        val numberedList = splitForPausesWithRanges("1. First item. 2. Second item.", paused)
+        assertEquals(listOf("1. First item.", "2. Second item."), numberedList.map { it.text.toString() })
+
+        // Letterlike Unicode symbols belong to LATIN so "ℂ++ दुनिया" splits cleanly.
+        val letterlike = ScriptDetection.segment("ℂ++ दुनिया")
+        assertEquals(2, letterlike.size)
+        assertEquals(ScriptDetection.SCRIPT_LATIN, letterlike[0].script)
+        assertEquals(ScriptDetection.SCRIPT_DEVANAGARI, letterlike[1].script)
     }
 
     @Test fun percentageInputParsesLocalesAndRanges() {

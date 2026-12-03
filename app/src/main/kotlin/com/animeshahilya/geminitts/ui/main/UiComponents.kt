@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -266,7 +267,7 @@ fun FactorSlider(
         val stepped = ((v / step).roundToInt() * step).coerceIn(range.start, range.endInclusive)
         return (stepped * 1000f).roundToInt() / 1000f
     }
-    var openExactDialog by remember { mutableStateOf(false) }
+    var openExactDialog by rememberSaveable { mutableStateOf(false) }
     StepSliderRow(
         label = label,
         shown = shown,
@@ -318,7 +319,7 @@ fun PercentSlider(
     onChange: (Int) -> Unit
 ) {
     val clamped = valuePercent.coerceIn(range.first, range.last)
-    var openExactDialog by remember { mutableStateOf(false) }
+    var openExactDialog by rememberSaveable { mutableStateOf(false) }
     StepSliderRow(
         label = label,
         shown = "$clamped%",
@@ -465,8 +466,8 @@ private fun <T> ExactNumberDialog(
     onApply: (T) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var text by remember(initialText) { mutableStateOf(initialText) }
-    var submittedInvalid by remember { mutableStateOf(false) }
+    var text by rememberSaveable(initialText) { mutableStateOf(initialText) }
+    var submittedInvalid by rememberSaveable(initialText) { mutableStateOf(false) }
     val parsed = parse(text)
     val submit = {
         val value = parse(text)

@@ -156,6 +156,24 @@ class PlatformSynth(context: Context) {
         if (name.isNullOrBlank()) return null
         val snapshot = installedSnapshot
         snapshot.voices[name.lowercase()]?.let { return it }
+        val updated = maybeRefreshVoices(snapshot) ?: return null
+        updated[name.lowercase()]?.let { return it }
+        return null
+    }
+
+    /** True when the remote engine currently has any installed voice for [locale]. */
+    fun isLanguageInstalled(locale: Locale): Boolean {
+        val targetLang = locale.language
+        if (targetLang.isBlank()) return false
+        val snapshot = installedSnapshot
+        if (snapshot.voices.values.any { it.locale.language.equals(targetLang, ignoreCase = true) }) {
+            return true
+        }
+        val updated = maybeRefreshVoices(snapshot) ?: return false
+        return updated.values.any { it.locale.language.equals(targetLang, ignoreCase = true) }
+    }
+
+    private fun maybeRefreshVoices(snapshot: InstalledVoices): Map<String, Voice>? {
         val now = SystemClock.elapsedRealtime()
         if (snapshot.atMs != 0L && now - snapshot.atMs < MISS_RECHECK_MS) return null
         if (tts == null && enginePackage != null && lock.tryLock()) {
@@ -170,15 +188,11 @@ class PlatformSynth(context: Context) {
         if (voices.isEmpty()) return null
         // Publish map and timestamp as one immutable snapshot so readers never see a fresh map
         // paired with a stale "recent miss" timestamp.
-        installedSnapshot = InstalledVoices(
-            voices.filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
-                .associateBy { it.name.removeSuffix("-local").lowercase() },
-            now
-        )
-        installedSnapshot.voices[name.lowercase()]?.let { return it }
-        val listed = voices.firstOrNull { it.name.removeSuffix("-local").equals(name, true) }
-        Log.d(TAG, "Voice $name: ${if (listed == null) "not offered by the engine" else "listed but not installed, ${listed.features}"}")
-        return null
+        val installed = voices
+            .filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
+            .associateBy { it.name.removeSuffix("-local").lowercase() }
+        installedSnapshot = InstalledVoices(installed, now)
+        return installed
     }
 
     /** Re-reads the installed voices on the next lookup, e.g. after one stopped working. */
@@ -301,19 +315,20 @@ class PlatformSynth(context: Context) {
         remote(BIND_TIMEOUT_MS) { tts?.stop() }
     }
 
-    /** Shuts down the remote TTS connection if idle to free memory on low-memory trim. */
+    /** Shuts down the remote TTS connection asynchronously when idle to avoid main-thread ANRs on memory trim. */
     fun releaseIdle(): Boolean {
         if (!lock.tryLock()) return false
-        return try {
-            val active = tts ?: return false
-            remote(BIND_TIMEOUT_MS) { active.shutdown() }
+        val active = try {
+            val current = tts ?: return false
             tts = null
             currentVoice = null
             currentLanguage = null
-            true
+            current
         } finally {
             lock.unlock()
         }
+        remoteExecutor.execute { runCatching { active.shutdown() } }
+        return true
     }
 
     fun shutdown() {

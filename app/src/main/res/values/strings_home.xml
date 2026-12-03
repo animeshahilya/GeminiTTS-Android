@@ -41,7 +41,6 @@
     <string name="home_script_auto_switch_summary">Automatically switch voices when text mixes writing systems, such as English words inside Hindi.</string>
     <string name="home_script_defaults_title">Shared script defaults</string>
     <string name="home_script_defaults_summary">Choose preferred voices for Latin, Cyrillic, Arabic, Devanagari, Chinese &amp; Bengali</string>
-    <string name="home_script_defaults_description">Shared script defaults</string>
     <string name="home_script_auto">Automatic (device or installed)</string>
     <string name="home_script_label">%1$s: %2$s</string>
     <string name="home_script_latin">Latin</string>
