@@ -34,6 +34,7 @@ import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.texttospeech.VoiceInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -204,7 +205,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                     voices = choices,
                     selectedVoice = prefs.voiceId?.takeIf { id -> choices.any { c -> c.id == id } } ?: choices.first().id,
                     languages = locales.map { locale -> LanguageRow(locale) },
-                    testLocale = locales.firstOrNull { l -> l == system }
+                    // Pixels add Regional-preference extensions (en-US-u-mu-celsius), so compare language and country only.
+                    testLocale = locales.firstOrNull { l -> l.language == system.language && l.country == system.country }
                         ?: locales.firstOrNull { l -> l.language == system.language }
                         ?: locales.firstOrNull { l -> l == GenAiVoices.DEFAULT_LOCALE } ?: locales.first()
                 )
@@ -257,11 +259,19 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         s.copy(languages = s.languages.map { if (it.locale == locale) it.copy(status = status) else it })
     }
 
-    private suspend fun checkAllStatus() {
+    private suspend fun checkAllStatus() = coroutineScope {
         google.forget()
+        // One ML Kit round trip per language takes about 120 ms; asking all at once fills the list in one.
+        // The first check runs alone so the engine's voice list is read once, not once per language.
+        var primed = false
         for (row in _state.value.languages) {
             val voice = voiceIn(row.locale) ?: continue
-            setStatus(row.locale, statusOf(voice))
+            if (!primed) {
+                setStatus(row.locale, statusOf(voice))
+                primed = true
+            } else {
+                launch { setStatus(row.locale, statusOf(voice)) }
+            }
         }
     }
 

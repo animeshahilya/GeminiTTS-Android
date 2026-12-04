@@ -10,6 +10,11 @@ import com.google.mlkit.genai.texttospeech.SpeechSynthesizer
 import com.google.mlkit.genai.texttospeech.VoiceInfo
 import com.google.mlkit.genai.texttospeech.speechSynthesizerOptions
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * ML Kit is only used to find out which on-device GenAI voices exist and to download them.
@@ -30,14 +35,20 @@ object GenAiVoices {
 
     /** Lists the voices of every language and stores them in [TtsPrefs] for the service. */
     suspend fun fetch(context: Context, client: SpeechSynthesizer): List<VoiceInfo> {
-        val voices = LOCALES.flatMap { locale ->
-            try {
-                client.getSupportedVoices(locale)
-            } catch (e: Exception) {
-                Log.w(TAG, "No voices for ${locale.toLanguageTag()}", e)
-                emptyList()
-            }
-        }.distinctBy { it.name to it.locale }
+        // Each language is its own ML Kit round trip (about 150 ms on a Pixel 11 Pro); ask for all at once.
+        val voices = coroutineScope {
+            LOCALES.map { locale ->
+                async {
+                    try {
+                        client.getSupportedVoices(locale)
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        Log.w(TAG, "No voices for ${locale.toLanguageTag()}", e)
+                        emptyList()
+                    }
+                }
+            }.awaitAll()
+        }.flatten().distinctBy { it.name to it.locale }
         if (voices.isNotEmpty()) {
             TtsPrefs(context).voices = voices.map { VoiceEntry(it.name, it.locale, it.gender.name.lowercase()) }
         }
@@ -54,11 +65,15 @@ object GenAiVoices {
             client().use { client ->
                 val voices = fetch(context, client)
                 val prefs = TtsPrefs(context)
-                for (locale in voices.map { it.locale }.distinct()) {
-                    val name = prefs.voiceFor(locale)?.name ?: continue
-                    val voice = voices.firstOrNull { it.name == name } ?: continue
-                    val status = runCatching { client.checkStatus(voice) }.getOrNull()
-                    Log.d(TAG, "${voice.name}: status $status")
+                coroutineScope {
+                    for (locale in voices.map { it.locale }.distinct()) {
+                        val name = prefs.voiceFor(locale)?.name ?: continue
+                        val voice = voices.firstOrNull { it.name == name } ?: continue
+                        launch {
+                            val status = runCatching { client.checkStatus(voice) }.getOrNull()
+                            Log.d(TAG, "${voice.name}: status $status")
+                        }
+                    }
                 }
             }
         } catch (e: Exception) {

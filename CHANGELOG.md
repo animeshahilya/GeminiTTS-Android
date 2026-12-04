@@ -11,6 +11,7 @@
    *  Optional turbo mode for speeds up to 6x.
    *  Optional boost for TalkBack's speech rate.
    *  Type an exact value for speed, pitch and volume.
+   *  The language list fills in faster when the app opens.
 *  **Reading**:
    *  Option to speak all punctuation.
    *  Option to read SSML markup or read it out as text.
@@ -32,6 +33,7 @@
    *  Clearing the audio cache really clears it.
    *  The screen no longer gets stuck after a Quick Settings change or a failed start.
    *  Less memory used when the phone is short of it.
+   *  Voice previews use your phone's own language variant, like US English, even when units such as Celsius are set in Regional preferences.
 
 ## 1.1
 
