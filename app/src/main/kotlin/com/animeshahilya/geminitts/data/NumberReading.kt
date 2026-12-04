@@ -27,7 +27,8 @@ object NumberReading {
 
     private val INDIAN_COMMAS = Regex("""\b(\d{1,2}(?:,\d{2})+),(\d{3})(?:\.\d+)?\b""")
     private val INDIAN_CURRENCY = Regex("""(?i)(?:₹\s*|\b(?:Rs\.?|Re\.?|INR)\s*)([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)(?:\s*(k|l|lac|lakhs?|cr|crores?))?\b(?:\s*(?:/-|/=|--))?""")
-    private val SHORTHAND_LAKH = Regex("""\b(\d+(?:\.\d+)?)\s*(?:l|lac|lakhs?)\b""", RegexOption.IGNORE_CASE)
+    // Capital L only: lowercase l is litres ("1.5 l").
+    private val SHORTHAND_LAKH = Regex("""\b(\d+(?:\.\d+)?)\s*(?:L|(?i:lac|lakhs?))\b""")
     private val SHORTHAND_CRORE = Regex("""(?i)\b(\d+(?:\.\d+)?)\s*(?:cr|crore|crores)\b""")
 
     private val DIGIT_RUN = Regex("""(?<![\p{L}\d.,:/+$€£¥₹\-])\d+(?![\d.,:/\-]|(?:st|nd|rd|th)\b)""", RegexOption.IGNORE_CASE)

@@ -2,19 +2,36 @@
 
 ## Unreleased
 
-*   **Identity & preview**: Rebranded the app to Starling TTS (while preserving upgrades cleanly for existing users), expanded the built-in test area with multi-sample language test passages and a "Next sample" button, and synced the sample text automatically when picking a test language.
-*   **Multilingual switching**: Added automatic script-based language switching when text mixes writing systems (for example English inside Hindi or Russian), keeping brackets, URLs and Japanese kanji phrases grouped together, along with per-script default language pickers and smooth sample-rate transition handling.
-*   **Speed & controls**: Added an optional turbo speed unlock (raising base speed up to 6x and combined output up to 8x), optional boosting of TalkBack and app speech-rate scaling (100% becomes 150%, 200% becomes 300%), and an exact percentage/multiplier typing dialog on speed, pitch and volume controls.
-*   **Punctuation, SSML & chunking**: Added a "Speak all punctuation" option, a toggle for literal vs interpreted SSML (while skipping blocking audio tags), and independent toggles to split speech on line breaks, sentence boundaries (including closing quotes), or short 130-character chunks for faster first sound.
-*   **Feedback & memory**: Forwarded word-by-word progress highlights back to reading apps accurately across trimmed pauses, speed changes and language switches, and released idle background engine memory under severe memory pressure.
-*   **Interface**: Split the crowded home and settings screens into one file per tab and settings section. Navigation titles and shared slider descriptions now live in string resources, and the expandable test panel is announced as a button to TalkBack.
-*   **Reliability**: Engine failures and the sleep timer now always finish the utterance so reading apps don't get stuck. Waveform DSP keeps its timing at extreme rate/pitch pairs, and the audio cache cannot resurrect a clip after "clear".
-*   **Privacy**: The Recent speech tile no longer re-enables capture after you turn it off, and both entry points hide speech recorded before you opened the viewer. Only text about to be spoken is recorded.
-*   **Reading & settings**: OTP/PIN codes attached with `:` or `-`, Indian decimal amounts, lowercase `lakh` shorthand, and restored language tags with underscores are handled correctly. Short words like "Hi." no longer swallow sentence pauses, and pronunciation regexes cannot inject text at zero-width matches. TalkBack announces switches, checkboxes and radio rows once, with their state.
-*   **Screen reader polish**: Dropdowns announce the selected option, voice previews announce speaking/idle state, completed language downloads are announced without reading every progress tick, and the text-processing preview is a live region. Dialog drafts survive rotation, and the Sleep timer summary updates when the timer expires. Settings rows are announced as buttons with their state, and the remaining screen copy has moved into string resources so the interface can be translated.
-*   **Privacy & data safety**: Android auto-backup no longer restores the Recent speech opt-in. Recent speech cannot be replayed or copied while the phone is locked or capture is off, and only speech that actually played is recorded. The sleep timer now applies even when a caller's identity cannot be resolved. Imports are capped and validated before replacing settings, so a malformed backup cannot silently wipe your dictionary.
-*   **Interface review**: Quick Settings changes and TTS start-up failures no longer leave the screen stuck in the wrong state; speech has a timeout if the engine never calls back, and Stop cannot be overtaken by a queued utterance. Recent speech and app-picker rows now have proper TalkBack labels, dropdowns keep their menu role, editor dialogs survive rotation, and the sleep-timer summary stops ticking once the timer expires. Repeated identical confirmations now each show a snackbar, and a stale dismissal cannot hide a newer message.
-*   **Stability**: Backups are applied only after every value validates. Text, dictionary rules, symbol lists and regex repeat counts are bounded so a hostile or malformed client cannot pin a synthesis thread. Stop no longer holds a lock across a remote engine call, the wake lock survives overlapping requests, and huge utterances have a piece/time budget. Speech queued while the engine starts is cancelled by Stop, failed TTS initialisation clears the stuck UI, and clipboard failures are reported instead of crashing. Remote speech-engine calls now have hard timeouts on daemon workers, connection state is per-connection so a stale callback cannot mark a dead engine ready, warm-up cannot monopolise the synthesis lock, and Quick Settings tile changes are reflected immediately in the app.
+*  **New name**: Gemini TTS is now Starling TTS. Your settings carry over.
+*  **Languages**:
+   *  Text mixing writing systems, like Hindi with Russian, switches to the right voice for each part. English words inside Hindi or other text stay with the same voice, so there are no pauses or voice changes mid-sentence.
+   *  Choose which language reads each writing system.
+   *  Sample passages in every language, with a Next sample button.
+*  **Speed and control**:
+   *  Optional turbo mode for speeds up to 6x.
+   *  Optional boost for TalkBack's speech rate.
+   *  Type an exact value for speed, pitch and volume.
+*  **Reading**:
+   *  Option to speak all punctuation.
+   *  Option to read SSML markup or read it out as text.
+   *  Options to split speech at line breaks, sentences or short pieces for a faster start.
+   *  Long articles are read to the end instead of stopping after about three minutes.
+   *  OTP codes after ":" or "-", and Indian amounts with decimals, are read correctly.
+   *  "1.5 l" is read as litres, not lakh.
+*  **TalkBack and reading apps**:
+   *  Word highlighting in reading apps follows the speech accurately.
+   *  Switches, dropdowns, checkboxes and settings rows are announced once, with their state.
+   *  Download progress and status messages are announced without repeating.
+   *  Apps that share a system ID now follow your speed lock and appear in Recent speech.
+*  **Privacy**:
+   *  Recent speech stays off once you turn it off and can't be opened while the phone is locked.
+   *  Android backup no longer restores settings; use the app's own backup file.
+*  **Fixes**:
+   *  Reading apps no longer get stuck after an error or when the sleep timer stops speech.
+   *  A broken backup file no longer wipes your settings or pronunciations.
+   *  Clearing the audio cache really clears it.
+   *  The screen no longer gets stuck after a Quick Settings change or a failed start.
+   *  Less memory used when the phone is short of it.
 
 ## 1.1
 

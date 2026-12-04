@@ -71,7 +71,10 @@ class TextPipelineAndNumberTest {
         assertEquals("Ref:01-2025", TextPipeline.process("Ref:01-2025", opts, emptyDict).toString())
         assertEquals("Call +919876543210", TextPipeline.process("Call +919876543210", opts, emptyDict).toString())
         assertEquals("1 lakh point 5 0 rupees", TextPipeline.process("₹1,00,000.50", opts, emptyDict).toString())
-        assertEquals("5 lakh", TextPipeline.process("5l", opts, emptyDict).toString())
+        assertEquals("5 lakh", TextPipeline.process("5L", opts, emptyDict).toString())
+        assertEquals("5 lakh", TextPipeline.process("5 Lakh", opts, emptyDict).toString())
+        // Lowercase l is litres.
+        assertEquals("1.5 l of water", TextPipeline.process("1.5 l of water", opts, emptyDict).toString())
     }
 
     @Test fun collapsesRepeatedEmojisAndSilencesSymbolsSafely() {

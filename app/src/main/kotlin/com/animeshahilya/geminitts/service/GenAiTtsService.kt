@@ -191,6 +191,8 @@ class GenAiTtsService : TextToSpeechService() {
             return
         }
         if (caller != null) prefs.noteSeenApp(caller)
+        // A shared-UID caller resolves to no package but is still another app, not this one.
+        val isInternalCaller = CallerTracker.isSelf(request.callerUid)
 
         val appProfile = caller?.let { prefs.appProfiles[it] }
 
@@ -209,11 +211,11 @@ class GenAiTtsService : TextToSpeechService() {
             reqCountry = reqCountry,
             requestedVoiceName = request.voiceName,
             defaultLocale = GenAiVoices.DEFAULT_LOCALE,
-            isInternalCaller = caller == null
+            isInternalCaller = isInternalCaller
         )
 
         val style = prefs.style(appProfile?.styleId)
-        val isExternalCaller = caller != null
+        val isExternalCaller = !isInternalCaller
         val rawCallerRate = if ((isExternalCaller && prefs.lockSpeed) || request.speechRate <= 0) 1f else request.speechRate / 100f
         val callerRate = if (isExternalCaller && !prefs.lockSpeed) prefs.scaleCallerRate(rawCallerRate) else rawCallerRate
         val callerPitch = if ((isExternalCaller && prefs.lockPitch) || request.pitch <= 0) 1f else request.pitch / 100f
@@ -230,7 +232,7 @@ class GenAiTtsService : TextToSpeechService() {
         val output = UtteranceOutput(callback, cancelled)
         var recentRecorded = false
         fun recordOnce(textForRecent: CharSequence) {
-            if (!recentRecorded && caller != null) {
+            if (!recentRecorded && isExternalCaller) {
                 RecentSpeech.record(prefs, textForRecent)
                 recentRecorded = true
             }
@@ -238,7 +240,7 @@ class GenAiTtsService : TextToSpeechService() {
 
         val prevPriority = Process.getThreadPriority(Process.myTid())
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO) }
-        wakeLock.acquire(MAX_UTTERANCE_MS) // reference-counted; released in finally, bounded by MAX_UTTERANCE_MS
+        wakeLock.acquire(WAKE_LOCK_MS) // reference-counted; released in finally, bounded by WAKE_LOCK_MS
         val startedAt = SystemClock.elapsedRealtime()
         try {
             var finalResult = PlatformSynth.Result.DONE
@@ -261,7 +263,7 @@ class GenAiTtsService : TextToSpeechService() {
                         reqCountry = run.locale.iso3Country(),
                         requestedVoiceName = if (run.locale == basePlan.language) request.voiceName else null,
                         defaultLocale = GenAiVoices.DEFAULT_LOCALE,
-                        isInternalCaller = caller == null
+                        isInternalCaller = isInternalCaller
                     )
                 }
                 val language = runPlan.language
@@ -384,8 +386,13 @@ class GenAiTtsService : TextToSpeechService() {
             return listOf(SpeechRun(0, rawText.length, loc))
         }
         val merged = ArrayList<SpeechRun>(scriptRuns.size)
+        // GenAI voices read English words themselves, and mixed Indian text is full of them
+        // ("मैं office जा रहा हूँ"); a separate English request per word costs Google's ~400 ms
+        // start each time and switches voice mid-sentence. Latin inside non-Latin text stays.
+        val keepLatin = !ScriptDetection.localeUsesScript(basePlan.language, ScriptDetection.SCRIPT_LATIN) &&
+            scriptRuns.any { !it.isNeutral && it.script != ScriptDetection.SCRIPT_LATIN }
         for (sr in scriptRuns) {
-            val loc = if (sr.isNeutral) {
+            val loc = if (sr.isNeutral || (keepLatin && sr.script == ScriptDetection.SCRIPT_LATIN)) {
                 merged.lastOrNull()?.locale ?: basePlan.language
             } else {
                 resolveRunLocale(sr.script, basePlan.language) ?: basePlan.language
@@ -511,11 +518,9 @@ class GenAiTtsService : TextToSpeechService() {
         var maxGapMs = 0L
         var audioBytes = 0L
         var result = PlatformSynth.Result.DONE
+        // No piece-count or wall-clock cap: synthesis waits on playback, so a long article takes
+        // as long as it takes to hear. PlatformSynth gives up on a piece the engine stalls on.
         for ((index, piece) in pieces.withIndex()) {
-            if (index >= MAX_PIECES || SystemClock.elapsedRealtime() - startedAt > MAX_UTTERANCE_MS) {
-                result = PlatformSynth.Result.FAILED
-                break
-            }
             pendingRanges.clear()
             if (index > 0) out.resetLeadingTrim()
             result = synth.synthesize(piece.text, voice, language, cancelled) { event ->
@@ -612,7 +617,7 @@ class GenAiTtsService : TextToSpeechService() {
     companion object {
         private const val TAG = "GenAiTtsService"
         private const val MAX_TEXT_CHARS = 20_000
-        private const val MAX_PIECES = 64
-        private const val MAX_UTTERANCE_MS = 180_000L
+        // Only a backstop: the lock is released as soon as the utterance ends.
+        private const val WAKE_LOCK_MS = 30 * 60_000L
     }
 }
