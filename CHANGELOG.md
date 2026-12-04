@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2
 
 *  **New name**: Gemini TTS is now Starling TTS. Your settings carry over.
 *  **Languages**:
